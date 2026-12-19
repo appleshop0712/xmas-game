@@ -40,7 +40,7 @@ button:active,button.on{transform:translateY(4px);box-shadow:0 2px 0 rgba(0,0,0,
 <body>
 <div id="top"><img id="meImg" alt=""><div id="me">연결 중…</div><div id="stars"></div></div>
 <div id="main"><div class="msg">TV에 연결하는 중이에요…</div></div>
-<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script src="js/common.js"></script>
 <script>
 const room=new URLSearchParams(location.search).get('r');
@@ -53,17 +53,19 @@ function vib(ms){ try{navigator.vibrate&&navigator.vibrate(ms);}catch(e){} }
 let wakeLock=null; async function keepAwake(){ try{ wakeLock=await navigator.wakeLock.request('screen'); }catch(e){} }
 document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') keepAwake(); });
 
+const BROKERS=['wss://broker.hivemq.com:8884/mqtt','wss://broker.emqx.io:8084/mqtt'];
+const bi=+(new URLSearchParams(location.search).get('b')||0);
+let gotUI=false;
 function connect(){
   if(!room){ main.innerHTML='<div class="msg">TV 화면의 QR을 다시 찍어 주세요.</div>'; return; }
-  if(typeof Peer==='undefined'){ main.innerHTML='<div class="msg">인터넷 연결을 확인해 주세요.</div><button style="padding:16px 30px;font-size:22px" onclick="location.reload()">다시 연결</button>'; return; }
-  const peer=new Peer();
-  peer.on('open',()=>{
-    conn=peer.connect('xmasgame-'+room,{reliable:true});
-    conn.on('open',()=>{ send({t:'hello',pid,char:savedChar!=null?+savedChar:null}); });
-    conn.on('data',onData);
-    conn.on('close',()=>{ main.innerHTML='<div class="msg">연결이 끊겼어요.<br>다시 연결하는 중…</div>'; setTimeout(connect,2000); });
-  });
-  peer.on('error',e=>{ main.innerHTML='<div class="msg">TV를 찾지 못했어요.<br>TV에 게임이 켜져 있는지 확인하고<br>잠시 뒤 다시 시도해요.</div><button style="padding:16px 30px;font-size:22px" onclick="location.reload()">다시 연결</button>'; });
+  if(typeof mqtt==='undefined'){ main.innerHTML='<div class="msg">인터넷 연결을 확인해 주세요.</div><button style="padding:16px 30px;font-size:22px" onclick="location.reload()">다시 연결</button>'; return; }
+  const c=mqtt.connect(BROKERS[bi]||BROKERS[0],{clientId:'xgp_'+pid+'_'+Math.random().toString(16).slice(2,6),clean:true,connectTimeout:8000,reconnectPeriod:2000});
+  conn={open:false,send(o){ if(c.connected){ o.pid=pid; c.publish('xg/'+room+'/h',JSON.stringify(o)); } }};
+  c.on('connect',()=>{ conn.open=true; c.subscribe('xg/'+room+'/p/'+pid,()=>{ send({t:'hello',char:savedChar!=null?+savedChar:null}); }); });
+  c.on('message',(t,buf)=>{ try{ gotUI=true; onData(JSON.parse(buf.toString())); }catch(e){} });
+  c.on('offline',()=>{ conn.open=false; main.innerHTML='<div class="msg">연결이 끊겼어요.<br>다시 연결하는 중…</div>'; });
+  setInterval(()=>send({t:'ping'}),3000);
+  setTimeout(()=>{ if(!gotUI) main.innerHTML='<div class="msg">TV를 찾지 못했어요.<br>TV 화면을 새로고침 했다면<br>QR을 다시 찍어 주세요.</div><button style="padding:16px 30px;font-size:22px" onclick="location.reload()">다시 연결</button>'; },10000);
 }
 
 function onData(m){
@@ -159,7 +161,7 @@ function onMotion(e){
   const mag=a?Math.hypot(ax,ay,az):Math.abs(Math.hypot(g.x,g.y,g.z)-9.8);
   motBuf.push([+ax.toFixed(1),+ay.toFixed(1),+az.toFixed(1),+(r.alpha||0).toFixed(0),+(r.beta||0).toFixed(0),+(r.gamma||0).toFixed(0),+mag.toFixed(1),Math.round(ori[2])]);
   const now=performance.now();
-  if(now-lastMotion>60){ lastMotion=now; send({t:'mot',s:motBuf}); const f=document.getElementById('shakeFill'); if(f){ const mm=Math.max(...motBuf.map(v=>v[6])); f.style.width=Math.min(100,mm*6)+'%'; } motBuf=[]; }
+  if(now-lastMotion>100){ lastMotion=now; send({t:'mot',s:motBuf}); const f=document.getElementById('shakeFill'); if(f){ const mm=Math.max(...motBuf.map(v=>v[6])); f.style.width=Math.min(100,mm*6)+'%'; } motBuf=[]; }
 }
 connect();
 </script>

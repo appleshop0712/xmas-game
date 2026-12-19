@@ -97,21 +97,23 @@ function speak(t){ try{ speechSynthesis.cancel(); const u=new SpeechSynthesisUtt
 /* ===================== 플레이어 / 연결 ===================== */
 const P={};                 // ci -> {ci,pid,conn,kb,stars,input,mot,taps,connected}
 let pending=[];            // 아직 캐릭터를 안 고른 연결
-const room=String(irand(1000,9999));
-let peer=null, netStatus='연결 준비 중…';
+const room=Array.from({length:5},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[irand(0,31)]).join('');
+let mq=null, brokerIdx=0, netStatus='연결 준비 중…';
+const BROKERS=['wss://broker.hivemq.com:8884/mqtt','wss://broker.emqx.io:8084/mqtt'];
+const conns={};
 function players(){ return CHARS.map((c,i)=>P[i]).filter(Boolean); }
 function joined(){ return players().map(p=>p.ci); }
 function joinAllowed(){ return [Lobby,MapScene].includes(scene)||paused; }
-function startNet(){
-  if(typeof Peer==='undefined'){ netStatus='인터넷 연결이 없어 폰을 쓸 수 없어요 (키보드로는 가능)'; return; }
-  peer=new Peer('xmasgame-'+room);
-  peer.on('open',()=>{ netStatus='폰으로 QR을 찍어 들어오세요'; makeQR(); });
-  peer.on('error',e=>{ netStatus='연결 오류: '+e.type+' (새로고침 해 보세요)'; });
-  peer.on('connection',conn=>{
-    conn.on('data',m=>onMsg(conn,m));
-    conn.on('close',()=>{ for(const p of players()) if(p.conn===conn){ p.connected=false; } pending=pending.filter(c=>c!==conn); });
-  });
+function getConn(pid){ if(!conns[pid]) conns[pid]={pid,open:true,last:performance.now(),send(o){ if(mq) mq.publish('xg/'+room+'/p/'+pid,JSON.stringify(o)); }}; return conns[pid]; }
+function startNet(){ if(typeof mqtt==='undefined'){ netStatus='인터넷 연결이 없어 폰을 쓸 수 없어요 (키보드로는 가능)'; return; } connectBroker(0); }
+function connectBroker(i){
+  brokerIdx=i; netStatus='서버에 연결하는 중…'; let ok=false;
+  const c=mqtt.connect(BROKERS[i],{clientId:'xgh_'+room+'_'+Math.random().toString(16).slice(2,8),clean:true,connectTimeout:6000,reconnectPeriod:3000});
+  c.on('connect',()=>{ ok=true; mq=c; c.subscribe('xg/'+room+'/h'); netStatus='폰으로 QR을 찍어 들어오세요'; makeQR(); });
+  c.on('message',(t,buf)=>{ let m; try{ m=JSON.parse(buf.toString()); }catch(e){ return; } if(!m.pid) return; const conn=getConn(m.pid); conn.last=performance.now(); if(m.t==='ping') return; onMsg(conn,m); });
+  setTimeout(()=>{ if(ok) return; if(i+1<BROKERS.length){ try{c.end(true);}catch(e){} connectBroker(i+1); } else netStatus='서버에 연결하지 못했어요. 인터넷을 확인하고 새로고침 해 주세요'; },7000);
 }
+function isOnline(p){ return p.kb||(p.conn&&performance.now()-p.conn.last<9000); }
 function send(ci,o){ const p=P[ci]; if(p&&p.conn&&p.conn.open) p.conn.send(o); }
 let curUI={};
 function ui(ci,o){ curUI[ci]=o; send(ci,Object.assign({t:'ui',you:ci},o)); }
@@ -279,7 +281,7 @@ let lastGameAt=0;
 
 // ---------- 로비 ----------
 let qrImg=null;
-function padURL(){ const base=location.href.split('?')[0].replace(/[^/]*$/,''); return base+'pad.html?r='+room; }
+function padURL(){ const base=location.href.split('?')[0].replace(/[^/]*$/,''); return base+'pad.html?r='+room+'&b='+brokerIdx; }
 function makeQR(){ try{ const q=qrcode(0,'M'); q.addData(padURL()); q.make(); const im=new Image(); im.src=q.createDataURL(8,2); qrImg=im; }catch(e){} }
 const Lobby={
   enter(){ this.t=0; uiAll(()=>({mode:'lobby',taken:joined()})); refreshLobby(); playBgm(0,0.18);
@@ -301,7 +303,7 @@ const Lobby={
     const xs=[560,700,840,980,1120];
     CHARS.forEach((c,i)=>{ const on=!!P[i]; const x=xs[i];
       ctx.save(); if(!on) ctx.globalAlpha=0.3; drawChar(i,x,500,170,on?'common:wave':'idle',this.t); ctx.restore();
-      nameTag(i,x,530,20); txt(on?(P[i].kb?'⌨ 키보드':(P[i].connected?'📱 접속':'📵 끊김')):'대기',x,565,18,on?'#7cff9b':'#99a'); });
+      nameTag(i,x,530,20); txt(on?(P[i].kb?'⌨ 키보드':(isOnline(P[i])?'📱 접속':'📵 끊김')):'대기',x,565,18,on?'#7cff9b':'#99a'); });
     txt(`참가 ${joined().length}명 / 최대 5명`,W/2+260,290,24,'#fff');
     if(this.warn>0) txt('먼저 한 명 이상 들어와야 해요!',W/2+260,330,24,'#ff8a8a');
   }
