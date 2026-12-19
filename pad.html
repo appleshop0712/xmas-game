@@ -44,7 +44,7 @@ button:active,button.on{transform:translateY(4px);box-shadow:0 2px 0 rgba(0,0,0,
 <div id="main"><div class="msg">준비 중…</div></div>
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="js/common.js?v=29"></script>
+<script src="js/common.js?v=30"></script>
 <script>
 const room=(new URLSearchParams(location.search).get('r')||'').toUpperCase();
 const main=document.getElementById('main');
@@ -150,7 +150,7 @@ function render(){
   }
   else if(m==='dance'){
     motionOn=true;
-    main.innerHTML='<div class="big">💃 오른손에 폰을 들고</div><div id="cue" style="font-size:110px;line-height:1">'+(lastCue?lastCue.arrow:'🎵')+'</div><div id="cueName" class="big">'+(lastCue?lastCue.name:'TV를 보고 따라 해요!')+'</div><div id="shakeMeter"><div id="shakeFill"></div></div>'+(ui.quiz?quizHTML(ui.quiz):'');
+    main.innerHTML=ui.quiz?quizHTML(ui.quiz):'<div class="big">💃 오른손에 폰을 들고</div><div id="cue" style="font-size:110px;line-height:1">'+(lastCue?lastCue.arrow:'🎵')+'</div><div id="cueName" class="big">'+(lastCue?lastCue.name:'TV를 보고 따라 해요!')+'</div><div id="shakeMeter"><div id="shakeFill"></div></div>';
     bindQuiz();
   }
   else if(m==='quiz'){ main.innerHTML=quizHTML(ui); bindQuiz(); }

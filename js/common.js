@@ -186,7 +186,7 @@ const DEFAULT_SETTINGS = {
   levelMode:'fixed',     // fixed(지정) / pick(선택) / random(게임 중 랜덤)
   level:2,               // 0 최하 ~ 4 최상
   quizTime:10,           // 7~15초
-  quizPerBreak:6,
+  quizPerBreak:5,
   mazeTarget:10,
   songSpeed:'auto',      // auto / 1 / 1.2 / 1.5
   doubleStar:false,
