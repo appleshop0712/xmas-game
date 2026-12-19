@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>아기 예수님께 선물 배달 — 크리스마스 파티 게임</title>
+<style>
+html,body{margin:0;height:100%;background:#050b1c;overflow:hidden;font-family:"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif}
+#wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+canvas{display:block;background:#10224a}
+#panel{position:fixed;inset:0;background:rgba(5,11,28,.8);display:none;align-items:center;justify-content:center;z-index:10}
+#box{background:#fffaf0;border-radius:18px;padding:22px 26px;width:min(760px,94vw);max-height:90vh;overflow:auto;color:#222}
+#box h2{margin:0 0 10px;color:#a8242b}
+#box h3{margin:16px 0 6px;font-size:16px;color:#7a1f1f}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:6px 0;font-size:15px}
+.row label{min-width:150px;font-weight:700}
+select,input[type=number]{font-size:15px;padding:5px 8px;border-radius:8px;border:1px solid #bbb;font-family:inherit}
+#box button{font-size:15px;padding:7px 14px;border-radius:9px;border:0;background:#a8242b;color:#fff;cursor:pointer;font-family:inherit}
+#box button.g{background:#777}
+.sc{display:flex;align-items:center;gap:6px;margin:4px 12px 4px 0}
+.sc b{min-width:56px}
+.sc input{width:64px}
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="c"></canvas></div>
+<div id="panel"><div id="box">
+  <h2>⚙ 설정</h2>
+  <div class="row"><label>지도 진행</label><select id="s_mapMode"><option value="journey">여정 모드 (순서대로)</option><option value="free">자유 선택 (원하는 게임 바로)</option></select></div>
+  <div class="row"><label>난이도 방식</label><select id="s_levelMode"><option value="fixed">지정</option><option value="pick">선택 (랜덤 1명이 폰에서 고름)</option><option value="random">게임 중 랜덤</option></select></div>
+  <div class="row"><label>지정 난이도</label><select id="s_level"><option value="0">최하</option><option value="1">하</option><option value="2">중</option><option value="3">상</option><option value="4">최상</option></select></div>
+  <div class="row"><label>퀴즈 제한 시간</label><input type="number" id="s_quizTime" min="7" max="15"> 초</div>
+  <div class="row"><label>지점 사이 퀴즈 수</label><input type="number" id="s_quizPerBreak" min="0" max="5"> 문제</div>
+  <div class="row"><label>미로 별빛 조각 목표</label><input type="number" id="s_mazeTarget" min="3" max="30"> 개</div>
+  <div class="row"><label>공연 노래 속도</label><select id="s_songSpeed"><option value="auto">기본 (느린 곡만 1.3배)</option><option value="1">1배</option><option value="1.2">1.2배</option><option value="1.5">1.5배</option></select></div>
+  <div class="row"><label>더블 별</label><select id="s_doubleStar"><option value="1">켜기</option><option value="0">끄기</option></select></div>
+  <div class="row"><label>소리 크기</label><input type="range" id="s_volume" min="0" max="1" step="0.1"></div>
+  <h3>점수 고치기</h3>
+  <div id="scores" class="row"></div>
+  <div class="row" style="margin-top:16px"><button id="p_save">저장하고 닫기</button><button class="g" id="p_reset">점수 모두 0으로</button></div>
+</div></div>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script src="js/common.js"></script>
+<script src="js/core.js"></script>
+<script src="js/games.js"></script>
+</body>
+</html>

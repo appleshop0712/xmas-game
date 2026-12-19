@@ -1,0 +1,395 @@
+{
+  "schema_version": 1,
+  "character_id": "character01",
+  "display_name": null,
+  "notes": "이름은 기존 게임의 캐릭터 1번 슬롯에 연결하며 실제 참가자 이름을 임의 생성하지 않는다.",
+  "atlas": {
+    "width": 1536,
+    "height": 1024,
+    "frame_width": 512,
+    "frame_height": 512,
+    "columns": 3,
+    "rows": 2,
+    "index_origin": 0,
+    "index_order": "row_major",
+    "default_anchor": {
+      "x": 256,
+      "y": 500
+    },
+    "anchor_note": "초기 제안값; 충돌 영역과 실제 발 위치에 맞추되 동작별 독립 스케일링 금지"
+  },
+  "chroma_key": {
+    "mode": "green_dominance_with_edge_despill",
+    "nominal_rgb": [
+      0,
+      255,
+      0
+    ],
+    "source_format": "WEBP",
+    "output_format": "RGBA PNG",
+    "exact_match_only": false,
+    "threshold_initial_suggestion": {
+      "g_min": 120,
+      "g_minus_max_r_b_min": 45,
+      "g_over_max_r_b_min": 1.3
+    },
+    "threshold_note": "실제 배경색과 압축 경계를 확인하여 조정. 순수 녹색 영역 alpha=0, 캐릭터 내부 alpha=255, 외곽만 부드러운 알파; 배경 잔여 픽셀, 흰 매트, 초록색 번짐 제거. 색이 겹치는 다른 캐릭터에는 그대로 적용 금지."
+  },
+  "sheets": {
+    "run": {
+      "source": "sprites/01_달리기.webp",
+      "output_suggested": "assets/sprites/character01/run.png",
+      "view": "side_right",
+      "source_sha256": "1ea92116b44d5ba51aec7b091c7925ef2dab8afa8b2829d6a52f800d64c9ddd7",
+      "dominant_background_rgb": [
+        3,
+        250,
+        5
+      ],
+      "frames": {
+        "run_1": {
+          "index": 0,
+          "x": 0,
+          "y": 0,
+          "w": 512,
+          "h": 512
+        },
+        "run_2": {
+          "index": 1,
+          "x": 512,
+          "y": 0,
+          "w": 512,
+          "h": 512
+        },
+        "run_3": {
+          "index": 2,
+          "x": 1024,
+          "y": 0,
+          "w": 512,
+          "h": 512
+        },
+        "run_4": {
+          "index": 3,
+          "x": 0,
+          "y": 512,
+          "w": 512,
+          "h": 512
+        },
+        "run_5": {
+          "index": 4,
+          "x": 512,
+          "y": 512,
+          "w": 512,
+          "h": 512
+        },
+        "run_6": {
+          "index": 5,
+          "x": 1024,
+          "y": 512,
+          "w": 512,
+          "h": 512
+        }
+      },
+      "unused_indices": [],
+      "animations": {
+        "run": {
+          "frames": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "fps": 10,
+          "loop": true
+        }
+      }
+    },
+    "ski": {
+      "source": "sprites/02_스키.webp",
+      "output_suggested": "assets/sprites/character01/ski.png",
+      "view": "rear",
+      "source_sha256": "a9d8a8ff10e28fae47cde5a2fe0d112a9c9c12ceb6ccc563fd72ef66b64fbf7b",
+      "dominant_background_rgb": [
+        3,
+        250,
+        5
+      ],
+      "frames": {
+        "ski_neutral": {
+          "index": 0,
+          "x": 0,
+          "y": 0,
+          "w": 512,
+          "h": 512
+        },
+        "ski_lean_left": {
+          "index": 1,
+          "x": 512,
+          "y": 0,
+          "w": 512,
+          "h": 512
+        },
+        "ski_lean_right": {
+          "index": 2,
+          "x": 1024,
+          "y": 0,
+          "w": 512,
+          "h": 512
+        },
+        "ski_crouch": {
+          "index": 3,
+          "x": 0,
+          "y": 512,
+          "w": 512,
+          "h": 512
+        },
+        "ski_collision": {
+          "index": 4,
+          "x": 512,
+          "y": 512,
+          "w": 512,
+          "h": 512
+        },
+        "ski_fall": {
+          "index": 5,
+          "x": 1024,
+          "y": 512,
+          "w": 512,
+          "h": 512
+        }
+      },
+      "unused_indices": [],
+      "animations": {}
+    },
+    "common": {
+      "source": "sprites/03_공통.webp",
+      "output_suggested": "assets/sprites/character01/common.png",
+      "view": "front",
+      "source_sha256": "75c5c8249cb9f2c53c2f83193a5d20b737eecad106435d8f35917e84325f57b4",
+      "dominant_background_rgb": [
+        1,
+        249,
+        1
+      ],
+      "frames": {
+        "idle": {
+          "index": 0,
+          "x": 0,
+          "y": 0,
+          "w": 512,
+          "h": 512
+        },
+        "wave": {
+          "index": 1,
+          "x": 512,
+          "y": 0,
+          "w": 512,
+          "h": 512
+        },
+        "victory": {
+          "index": 2,
+          "x": 1024,
+          "y": 0,
+          "w": 512,
+          "h": 512
+        },
+        "defeat": {
+          "index": 3,
+          "x": 0,
+          "y": 512,
+          "w": 512,
+          "h": 512
+        },
+        "gift_hold": {
+          "index": 4,
+          "x": 512,
+          "y": 512,
+          "w": 512,
+          "h": 512
+        },
+        "gift_offer": {
+          "index": 5,
+          "x": 1024,
+          "y": 512,
+          "w": 512,
+          "h": 512
+        }
+      },
+      "unused_indices": [],
+      "animations": {}
+    },
+    "herod": {
+      "source": "sprites/03_헤롯왕피하기.webp",
+      "output_suggested": "assets/sprites/character01/herod.png",
+      "view": "side_right",
+      "source_sha256": "c61f55d3b39fe4ca59ce0cd20f752ad3ea9429047f6b44f8708af253f939574c",
+      "dominant_background_rgb": [
+        1,
+        248,
+        3
+      ],
+      "frames": {
+        "stop": {
+          "index": 0,
+          "x": 0,
+          "y": 0,
+          "w": 512,
+          "h": 512
+        },
+        "freeze": {
+          "index": 1,
+          "x": 512,
+          "y": 0,
+          "w": 512,
+          "h": 512
+        },
+        "surprise": {
+          "index": 2,
+          "x": 1024,
+          "y": 0,
+          "w": 512,
+          "h": 512
+        },
+        "knockback": {
+          "index": 3,
+          "x": 0,
+          "y": 512,
+          "w": 512,
+          "h": 512
+        },
+        "recover": {
+          "index": 4,
+          "x": 512,
+          "y": 512,
+          "w": 512,
+          "h": 512
+        },
+        "restart": {
+          "index": 5,
+          "x": 1024,
+          "y": 512,
+          "w": 512,
+          "h": 512
+        }
+      },
+      "unused_indices": [],
+      "animations": {}
+    },
+    "verse_path": {
+      "source": "sprites/04_말씀 길 찾기.webp",
+      "output_suggested": "assets/sprites/character01/verse_path.png",
+      "view": "rear",
+      "source_sha256": "05fdd442c9f71271c1c5e700221b9b31ecb6d75060503950a23a3880f5283870",
+      "dominant_background_rgb": [
+        1,
+        249,
+        1
+      ],
+      "frames": {
+        "forward_1": {
+          "index": 0,
+          "x": 0,
+          "y": 0,
+          "w": 512,
+          "h": 512
+        },
+        "forward_2": {
+          "index": 1,
+          "x": 512,
+          "y": 0,
+          "w": 512,
+          "h": 512
+        },
+        "move_left": {
+          "index": 2,
+          "x": 1024,
+          "y": 0,
+          "w": 512,
+          "h": 512
+        },
+        "move_right": {
+          "index": 3,
+          "x": 0,
+          "y": 512,
+          "w": 512,
+          "h": 512
+        }
+      },
+      "unused_indices": [
+        4,
+        5
+      ],
+      "animations": {
+        "forward": {
+          "frames": [
+            0,
+            1
+          ],
+          "fps": 8,
+          "loop": true
+        }
+      }
+    }
+  },
+  "game_mapping": {
+    "겨울길 스키": {
+      "sheet": "ski",
+      "direction": "screen_up",
+      "states": {
+        "neutral": "ski_neutral",
+        "left": "ski_lean_left",
+        "right": "ski_lean_right",
+        "crouch": "ski_crouch",
+        "collision": "ski_collision",
+        "fall": "ski_fall"
+      }
+    },
+    "헤롯왕 피해 달리기": {
+      "running_sheet": "run",
+      "reaction_sheet": "herod",
+      "run_clip": "run",
+      "direction": "screen_right",
+      "states": {
+        "stop": "stop",
+        "freeze": "freeze",
+        "caught": "surprise",
+        "knockback": "knockback",
+        "recovery": "recover",
+        "restart": "restart"
+      }
+    },
+    "말씀 길 찾기": {
+      "sheet": "verse_path",
+      "direction": "screen_up",
+      "forward_clip": "forward",
+      "states": {
+        "left": "move_left",
+        "right": "move_right"
+      },
+      "collision_behavior": "짧게 멈추기/깜빡이기",
+      "jump": false,
+      "unused_frames": [
+        4,
+        5
+      ]
+    },
+    "마굿간 먼저 찾기": {
+      "status": "no_dedicated_sheet_in_final_selection",
+      "fallback": "현재 게임에 맞게 verse_path 좌우 포즈와 common의 victory/defeat를 재사용. 문 열기 전용 이미지는 포함되지 않으므로 기존 연출 유지 또는 별도 확인. 새로운 에셋 생성 금지."
+    },
+    "공통": {
+      "sheet": "common",
+      "states": [
+        "idle",
+        "wave",
+        "victory",
+        "defeat",
+        "gift_hold",
+        "gift_offer"
+      ]
+    }
+  },
+  "timing_note": "FPS는 초기 추천값으로 기존 게임 연출과 맞춰 조절. 정지 상태는 반복 달리기와 달리 단일 프레임으로 렌더한다."
+}

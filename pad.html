@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>게임패드 · 아기 예수님께 선물 배달</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;background:#0b1a45;color:#fff;font-family:"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;overflow:hidden;touch-action:none}
+#top{display:flex;align-items:center;gap:10px;padding:10px 14px;background:rgba(0,0,0,.35)}
+#top img{width:44px;height:44px;object-fit:contain}
+#me{font-weight:700;font-size:20px;flex:1}
+#stars{font-size:20px;font-weight:700;color:#ffe66b}
+#main{position:absolute;top:64px;left:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:14px;gap:12px}
+.msg{font-size:22px;text-align:center;line-height:1.5;padding:0 10px}
+.big{font-size:30px;font-weight:800}
+button{font-family:inherit;border:0;border-radius:22px;font-weight:800;color:#3a1010;background:#fff;box-shadow:0 6px 0 rgba(0,0,0,.25)}
+button:active,button.on{transform:translateY(4px);box-shadow:0 2px 0 rgba(0,0,0,.25);background:#ffe66b}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px;width:100%}
+.lr button{height:46vh;font-size:72px}
+.dpad{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);gap:10px;width:min(92vw,62vh);aspect-ratio:1}
+.dpad button{font-size:54px}
+.opts{display:flex;flex-direction:column;gap:12px;width:100%}
+.opts button{min-height:64px;font-size:21px;padding:12px;text-align:left;display:flex;align-items:center;gap:12px}
+.opts button .em{font-size:34px}
+.opts button.sel{background:#ffe66b}
+.ox button{height:40vh;font-size:110px}
+.chars{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;width:100%}
+.chars button{padding:8px 4px;font-size:17px;display:flex;flex-direction:column;align-items:center;gap:4px;border:4px solid transparent}
+.chars button img{width:70px;height:80px;object-fit:contain}
+.chars button:disabled{opacity:.3}
+.pics{display:grid;grid-template-columns:1fr;gap:12px;width:100%}
+.pics button{min-height:22vh;font-size:22px;display:flex;align-items:center;gap:14px;padding:12px 18px}
+.pics button .em{font-size:64px}
+#shakeMeter{width:80%;height:26px;background:rgba(255,255,255,.2);border-radius:13px;overflow:hidden}
+#shakeFill{height:100%;width:0;background:#7cff9b}
+.hint{font-size:15px;opacity:.75;text-align:center}
+</style>
+</head>
+<body>
+<div id="top"><img id="meImg" alt=""><div id="me">연결 중…</div><div id="stars"></div></div>
+<div id="main"><div class="msg">TV에 연결하는 중이에요…</div></div>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="js/common.js"></script>
+<script>
+const room=new URLSearchParams(location.search).get('r');
+const main=document.getElementById('main');
+let conn=null, myChar=null, ui=null, motionOn=false, lastMotion=0, motBuf=[];
+let pid=localStorage.getItem('xmas_pid'); if(!pid){pid=Math.random().toString(36).slice(2,10);localStorage.setItem('xmas_pid',pid);}
+const savedChar=localStorage.getItem('xmas_char_'+room);
+function send(o){ if(conn&&conn.open) conn.send(o); }
+function vib(ms){ try{navigator.vibrate&&navigator.vibrate(ms);}catch(e){} }
+let wakeLock=null; async function keepAwake(){ try{ wakeLock=await navigator.wakeLock.request('screen'); }catch(e){} }
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') keepAwake(); });
+
+function connect(){
+  if(!room){ main.innerHTML='<div class="msg">TV 화면의 QR을 다시 찍어 주세요.</div>'; return; }
+  if(typeof Peer==='undefined'){ main.innerHTML='<div class="msg">인터넷 연결을 확인해 주세요.</div><button style="padding:16px 30px;font-size:22px" onclick="location.reload()">다시 연결</button>'; return; }
+  const peer=new Peer();
+  peer.on('open',()=>{
+    conn=peer.connect('xmasgame-'+room,{reliable:true});
+    conn.on('open',()=>{ send({t:'hello',pid,char:savedChar!=null?+savedChar:null}); });
+    conn.on('data',onData);
+    conn.on('close',()=>{ main.innerHTML='<div class="msg">연결이 끊겼어요.<br>다시 연결하는 중…</div>'; setTimeout(connect,2000); });
+  });
+  peer.on('error',e=>{ main.innerHTML='<div class="msg">TV를 찾지 못했어요.<br>TV에 게임이 켜져 있는지 확인하고<br>잠시 뒤 다시 시도해요.</div><button style="padding:16px 30px;font-size:22px" onclick="location.reload()">다시 연결</button>'; });
+}
+
+function onData(m){
+  if(m.t==='ui'){ ui=m; render(); }
+  if(m.t==='stars'){ document.getElementById('stars').textContent='⭐ '+m.v; }
+  if(m.t==='vib'){ vib(m.ms||80); }
+}
+
+function header(){
+  const me=document.getElementById('me'), img=document.getElementById('meImg');
+  if(myChar==null){ me.textContent='캐릭터를 골라요'; img.removeAttribute('src'); }
+  else { me.textContent=CHARS[myChar].name; me.style.color=CHARS[myChar].color; img.src='assets/chars/'+CHARS[myChar].name+'.png'; }
+}
+
+function holdBtn(el,b){
+  const down=e=>{e.preventDefault(); el.classList.add('on'); send({t:'btn',b,d:1}); vib(15);};
+  const up=e=>{e.preventDefault(); el.classList.remove('on'); send({t:'btn',b,d:0});};
+  el.addEventListener('touchstart',down,{passive:false}); el.addEventListener('touchend',up); el.addEventListener('touchcancel',up);
+  el.addEventListener('mousedown',down); el.addEventListener('mouseup',up); el.addEventListener('mouseleave',up);
+}
+
+function render(){
+  myChar=ui.you; header(); motionOn=false;
+  const m=ui.mode;
+  if(m==='lobby'){
+    let h='<div class="big">누구로 할까요?</div><div class="chars">';
+    CHARS.forEach((c,i)=>{ const taken=ui.taken.includes(i)&&i!==myChar; h+=`<button data-i="${i}" ${taken?'disabled':''} style="border-color:${i===myChar?c.color:'transparent'}"><img src="assets/chars/${c.name}.png">${c.name}${taken?'<br><small>사용 중</small>':''}</button>`; });
+    h+='</div>';
+    if(myChar!=null) h+='<div class="msg">✔ '+CHARS[myChar].name+'(으)로 참가!<br>TV에서 시작을 기다려요</div>';
+    h+='<button id="sensor" style="padding:14px 22px;font-size:18px">📳 흔들기 센서 켜기 (아이폰은 꼭)</button>';
+    main.innerHTML=h;
+    main.querySelectorAll('.chars button').forEach(b=>b.onclick=()=>{ const i=+b.dataset.i; localStorage.setItem('xmas_char_'+room,i); send({t:'pick',char:i}); askSensor(); keepAwake(); });
+    document.getElementById('sensor').onclick=askSensor;
+  }
+  else if(m==='wait'){ main.innerHTML=`<div class="msg">${ui.text||'TV를 봐요!'}</div>`; }
+  else if(m==='lr'){
+    main.innerHTML='<div class="msg">'+(ui.text||'')+'</div><div class="grid2 lr"><button id="bL">◀</button><button id="bR">▶</button></div>';
+    holdBtn(document.getElementById('bL'),'L'); holdBtn(document.getElementById('bR'),'R');
+  }
+  else if(m==='dpad'){
+    main.innerHTML='<div class="msg">'+(ui.text||'')+'</div><div class="dpad"><div></div><button id="bU">▲</button><div></div><button id="bL">◀</button><div></div><button id="bR">▶</button><div></div><button id="bD">▼</button><div></div></div>';
+    holdBtn(document.getElementById('bU'),'U'); holdBtn(document.getElementById('bD'),'D'); holdBtn(document.getElementById('bL'),'L'); holdBtn(document.getElementById('bR'),'R');
+  }
+  else if(m==='shake'){
+    motionOn=true;
+    main.innerHTML='<div class="big">📳 흔들어요!</div><div class="msg">'+(ui.text||'폰을 흔들면 달려요.<br>병사가 보면 가만히!')+'</div><div id="shakeMeter"><div id="shakeFill"></div></div><button id="tapRun" style="width:80%;height:22vh;font-size:26px">센서가 안 되면 여기를 연타</button>';
+    document.getElementById('tapRun').addEventListener('touchstart',e=>{e.preventDefault();send({t:'tap'});},{passive:false});
+    document.getElementById('tapRun').addEventListener('mousedown',()=>send({t:'tap'}));
+  }
+  else if(m==='dance'){
+    motionOn=true;
+    main.innerHTML='<div class="big">💃 오른손에 폰을 들고</div><div class="msg">TV에 나오는 동작을 따라 해요!</div><div id="shakeMeter"><div id="shakeFill"></div></div>'+(ui.quiz?quizHTML(ui.quiz):'');
+    bindQuiz();
+  }
+  else if(m==='quiz'){ main.innerHTML=quizHTML(ui); bindQuiz(); }
+  else if(m==='pics'){
+    let h='<div class="msg">'+(ui.q||'')+'</div><div class="pics">';
+    ui.opts.forEach((o,i)=>h+=`<button data-i="${i}" class="${ui.picked===i?'sel':''}" ${ui.picked!=null?'disabled':''}><span class="em">${o.em}</span>${o.label}</button>`);
+    h+='</div>'; main.innerHTML=h;
+    main.querySelectorAll('.pics button').forEach(b=>b.onclick=()=>{ send({t:'ans',i:+b.dataset.i}); vib(30); });
+  }
+  else if(m==='level'){
+    let h='<div class="big">난이도를 골라요!</div><div class="opts">';
+    ['최하','하','중','상','최상'].forEach((l,i)=>h+=`<button data-i="${i}">${l}</button>`);
+    h+='</div>'; main.innerHTML=h;
+    main.querySelectorAll('.opts button').forEach(b=>b.onclick=()=>send({t:'level',i:+b.dataset.i}));
+  }
+}
+function quizHTML(q){
+  if(q.picked!=null) return '<div class="msg">✔ 골랐어요!<br>다른 사람을 기다려요</div>';
+  if(q.ox) return '<div class="msg">'+q.q+'</div><div class="grid2 ox"><button data-i="0" style="color:#2a6ad8">O</button><button data-i="1" style="color:#d8322a">X</button></div>';
+  let h='<div class="msg">'+q.q+'</div><div class="opts">';
+  q.opts.forEach((o,i)=>h+=`<button data-i="${i}"><span class="em">${o.em||''}</span>${o.label}</button>`);
+  return h+'</div>';
+}
+function bindQuiz(){ main.querySelectorAll('.opts button,.ox button').forEach(b=>b.onclick=()=>{ send({t:'ans',i:+b.dataset.i}); vib(30); }); }
+
+// 동작 센서
+let sensorOk=false;
+async function askSensor(){
+  try{ if(typeof DeviceMotionEvent!=='undefined'&&DeviceMotionEvent.requestPermission){ const r=await DeviceMotionEvent.requestPermission(); if(r!=='granted') return; }
+       if(typeof DeviceOrientationEvent!=='undefined'&&DeviceOrientationEvent.requestPermission){ await DeviceOrientationEvent.requestPermission(); } }catch(e){}
+  if(!sensorOk){ sensorOk=true; addEventListener('devicemotion',onMotion); addEventListener('deviceorientation',e=>{ ori=[e.alpha||0,e.beta||0,e.gamma||0]; }); }
+  const s=document.getElementById('sensor'); if(s) s.textContent='✔ 센서 켜짐';
+}
+let ori=[0,0,0];
+function onMotion(e){
+  if(!motionOn) return;
+  const a=e.acceleration&&e.acceleration.x!=null?e.acceleration:null;
+  const g=e.accelerationIncludingGravity||{x:0,y:0,z:0};
+  const ax=a?a.x:0, ay=a?a.y:0, az=a?a.z:0;
+  const r=e.rotationRate||{alpha:0,beta:0,gamma:0};
+  const mag=a?Math.hypot(ax,ay,az):Math.abs(Math.hypot(g.x,g.y,g.z)-9.8);
+  motBuf.push([+ax.toFixed(1),+ay.toFixed(1),+az.toFixed(1),+(r.alpha||0).toFixed(0),+(r.beta||0).toFixed(0),+(r.gamma||0).toFixed(0),+mag.toFixed(1),Math.round(ori[2])]);
+  const now=performance.now();
+  if(now-lastMotion>60){ lastMotion=now; send({t:'mot',s:motBuf}); const f=document.getElementById('shakeFill'); if(f){ const mm=Math.max(...motBuf.map(v=>v[6])); f.style.width=Math.min(100,mm*6)+'%'; } motBuf=[]; }
+}
+connect();
+</script>
+</body>
+</html>
