@@ -4,11 +4,11 @@
 
 // 자리 순서 = 화면 왼쪽부터. sprites: 캐릭터 전용 스프라이트 폴더가 있으면 경로를 적어요 (없으면 단체 이미지에서 자른 그림 사용)
 const CHARS = [
-  { name:'손님',   color:'#f07a9a', sprites:'assets/sprites/character01/' },
-  { name:'오',     color:'#a66be0', sprites:null },
-  { name:'왕만두', color:'#e3b77a', sprites:null },
-  { name:'다인',   color:'#4fb0ea', sprites:null },
-  { name:'빵떡',   color:'#f2c230', sprites:null },
+  { name:'손님',   file:'son',   color:'#f07a9a', sprites:'assets/sprites/character01/' },
+  { name:'오',     file:'oh',    color:'#a66be0', sprites:null },
+  { name:'왕만두', file:'mandu', color:'#e3b77a', sprites:null },
+  { name:'다인',   file:'dain',  color:'#4fb0ea', sprites:null },
+  { name:'빵떡',   file:'bbang', color:'#f2c230', sprites:null },
 ];
 
 // 스프라이트 시트 구조 (1536×1024, 3열 2행, 칸 512×512) — 나머지 4명도 같은 파일 이름으로 넣으면 자동 적용
@@ -18,6 +18,7 @@ const SHEETS = {
   common: { file:'common.png',     idle:0, wave:1, win:2, lose:3, gift:4, give:5 },
   herod:  { file:'herod.png',      stop:0, freeze:1, surprise:2, knock:3, recover:4, restart:5 },
   verse:  { file:'verse_path.png', f1:0, f2:1, left:2, right:3 },
+  dance:  { file:'dance.png',      up:0, down:1, left:2, right:3, shake:4, still:5 },  // 춤 포즈 시트 (그림이 오면 사용)
 };
 
 // 하늘의 말씀
@@ -48,20 +49,14 @@ const SONGS = [
   { file:'assets/audio/song5.mp3', title:'다시 크리스마스',           bpm:136, offset:0.21, speed:1.0 },
 ];
 
-// 율동 동작 (key: 판정 이름)
+// 율동 동작 6가지 (폰은 오른손)
 const MOVES = [
-  { key:'up',     name:'별 번쩍',     em:'⭐', how:'위로 번쩍!',          lv:1 },
-  { key:'bell',   name:'종 흔들기',   em:'🔔', how:'좌우로 크게!',        lv:1 },
-  { key:'jingle', name:'징글벨',      em:'🛷', how:'작고 빠르게 떨기',    lv:1 },
-  { key:'heart',  name:'하트 멈춤',   em:'💗', how:'가슴에 대고 가만히',  lv:1 },
-  { key:'down',   name:'경배 콕',     em:'🙇', how:'아래로 콕!',          lv:1 },
-  { key:'push',   name:'선물 드리기', em:'🎁', how:'앞으로 쭉!',          lv:2 },
-  { key:'cradle', name:'요람 흔들기', em:'👶', how:'천천히 좌우로 기울이기', lv:2 },
-  { key:'circle', name:'화환 그리기', em:'🎄', how:'크게 원 그리기',      lv:2 },
-  { key:'side',   name:'옆으로 쓱',   em:'👉', how:'옆으로 쓱!',          lv:2 },
-  { key:'clap',   name:'콕콕 박수',   em:'👏', how:'두 번 콕콕!',         lv:2 },
-  { key:'twinkle',name:'반짝반짝 별', em:'✨', how:'머리 위에서 반짝반짝', lv:2 },
-  { key:'spin',   name:'빙글 돌기',   em:'💫', how:'제자리 한 바퀴',      lv:3 },
+  { key:'up',    name:'위로!',     arrow:'⬆', how:'폰을 하늘로 쭉' },
+  { key:'down',  name:'아래로!',   arrow:'⬇', how:'몸을 숙이며 아래로 콕' },
+  { key:'left',  name:'왼쪽!',     arrow:'⬅', how:'왼쪽으로 쭉' },
+  { key:'right', name:'오른쪽!',   arrow:'➡', how:'오른쪽으로 쭉' },
+  { key:'shake', name:'흔들기!',   arrow:'〰', how:'머리 위에서 좌우로 흔들기' },
+  { key:'still', name:'하트 멈춤', arrow:'💗', how:'가슴 앞에 하트, 가만히' },
 ];
 
 // 성경 크리스마스 문제 (a = 정답 번호, 0부터 / ox:true 이면 0=O, 1=X)
@@ -117,6 +112,9 @@ const QUIZZES = [
   { q:'마태복음 1장 예수님의 족보는 누구부터 시작하나?', o:['아브라함','아담','노아','모세'], a:0, ref:'마 1:1-2' },
   { q:'말씀이 육신이 되어 우리 가운데 거하셨다.', ox:true, a:0, ref:'요 1:14' },
 ];
+
+// 퀴즈 주제 (한 판에 같은 주제가 몰리지 않게)
+const TOPICS=['동방박사','목자','천사','헤롯','시므온','안나','세례 요한','엘리사벳','사가랴','요셉','마리아','임마누엘','이사야','미가','베들레헴','구유','족보','애굽','호적'];
 
 // 보기 그림 (글자에 이 단어가 있으면 그림을 붙임)
 const ICONS = { '베들레헴':'🏘️','나사렛':'🏡','예루살렘':'🏰','갈릴리':'🌊','별':'⭐','구유':'🌾','아기':'👶','천사':'👼','목자':'🧑‍🌾','양':'🐑','어부':'🎣','군인':'🛡️','제사장':'📜','구름':'☁️','비둘기':'🕊️','황금':'🪙','유향':'🏺','몰약':'⚱️','은':'🥈','침대':'🛏️','바구니':'🧺','배':'⛵','애굽':'🏜️','로마':'🏛️','무지개':'🌈','불':'🔥','달':'🌙','성령':'🕊️','물':'💧','왕':'👑' };

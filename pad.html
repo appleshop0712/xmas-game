@@ -39,17 +39,21 @@ button:active,button.on{transform:translateY(4px);box-shadow:0 2px 0 rgba(0,0,0,
 </style>
 </head>
 <body>
-<div id="top"><img id="meImg" alt=""><div id="me">연결 중…</div><div id="stars"></div></div>
+<div id="top"><img id="meImg" alt=""><div id="me">연결 중…</div><div id="stars"></div></div><div id="net" style="position:fixed;right:10px;bottom:8px;font-size:12px;opacity:.6"></div>
 <div id="main"><div class="msg">준비 중…</div></div>
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
-<script src="js/common.js?v=22"></script>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="js/common.js?v=23"></script>
 <script>
 const room=(new URLSearchParams(location.search).get('r')||'').toUpperCase();
 const main=document.getElementById('main');
+let lastCue=null;
 let conn=null, myChar=null, ui=null, motionOn=false, lastMotion=0, motBuf=[];
 let pid=localStorage.getItem('xmas_pid'); if(!pid){pid=Math.random().toString(36).slice(2,10);localStorage.setItem('xmas_pid',pid);}
 const savedChar=localStorage.getItem('xmas_char_'+room);
-function send(o){ if(conn&&conn.open) conn.send(o); }
+let dc=null;
+function send(o){ o.pid=pid; if(dc&&dc.open){ try{ dc.send(o); return; }catch(e){} } if(conn&&conn.open) conn.send(o); }
+function tryDirect(){ if(typeof Peer==='undefined'||dc) return; try{ const pr=new Peer(); pr.on('open',()=>{ const d=pr.connect('xgparty-'+room,{reliable:true}); d.on('open',()=>{ dc=d; d.send({t:'ping',pid}); const b=document.getElementById('net'); if(b) b.textContent='⚡ 직접 연결'; }); d.on('data',m=>{ gotUI=true; onData(m); }); d.on('close',()=>{ dc=null; setTimeout(tryDirect,3000); }); }); pr.on('error',()=>{}); }catch(e){} }
 function vib(ms){ try{navigator.vibrate&&navigator.vibrate(ms);}catch(e){} }
 let wakeLock=null; async function keepAwake(){ try{ wakeLock=await navigator.wakeLock.request('screen'); }catch(e){} }
 document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') keepAwake(); });
@@ -76,7 +80,7 @@ function tryBroker(){
   client=c; const myBi=bi; let hello=null;
   conn={open:false,send(o){ if(c.connected){ o.pid=pid; c.publish('xg/'+room+'/h',JSON.stringify(o)); } }};
   c.on('connect',()=>{ conn.open=true; status('TV를 찾는 중…'); c.subscribe('xg/'+room+'/p/'+pid,()=>{ const sh=()=>{ if(!gotUI) send({t:'hello',char:savedChar!=null?+savedChar:null}); }; sh(); hello=setInterval(sh,2000); }); });
-  c.on('message',(t,buf)=>{ try{ gotUI=true; if(hello){clearInterval(hello);hello=null;} onData(JSON.parse(buf.toString())); }catch(e){} });
+  c.on('message',(t,buf)=>{ try{ const first=!gotUI; gotUI=true; if(hello){clearInterval(hello);hello=null;} onData(JSON.parse(buf.toString())); if(first) setTimeout(tryDirect,500); }catch(e){} });
   c.on('offline',()=>{ conn.open=false; if(gotUI) main.innerHTML='<div class="msg">연결이 끊겼어요.<br>다시 연결하는 중…</div>'; });
   setTimeout(()=>{ if(!gotUI&&client===c){ if(hello) clearInterval(hello); bi=(myBi+1)%BROKERS.length; tryBroker(); } },8000);
 }
@@ -85,12 +89,13 @@ function onData(m){
   if(m.t==='ui'){ ui=m; render(); }
   if(m.t==='stars'){ document.getElementById('stars').textContent='⭐ '+m.v; }
   if(m.t==='vib'){ vib(m.ms||80); }
+  if(m.t==='cue'){ lastCue=m; const c=document.getElementById('cue'), n=document.getElementById('cueName'); if(c){ c.textContent=m.arrow; n.textContent=m.name; } }
 }
 
 function header(){
   const me=document.getElementById('me'), img=document.getElementById('meImg');
   if(myChar==null){ me.textContent='캐릭터를 골라요'; img.removeAttribute('src'); }
-  else { me.textContent=CHARS[myChar].name; me.style.color=CHARS[myChar].color; img.src='assets/chars/'+CHARS[myChar].name+'.png'; }
+  else { me.textContent=CHARS[myChar].name; me.style.color=CHARS[myChar].color; img.src='assets/chars/'+CHARS[myChar].file+'.png'; }
 }
 
 function holdBtn(el,b){
@@ -105,7 +110,7 @@ function render(){
   const m=ui.mode;
   if(m==='lobby'){
     let h='<div class="big">누구로 할까요?</div><div class="chars">';
-    CHARS.forEach((c,i)=>{ const taken=ui.taken.includes(i)&&i!==myChar; h+=`<button data-i="${i}" ${taken?'disabled':''} style="border-color:${i===myChar?c.color:'transparent'}"><img src="assets/chars/${c.name}.png">${c.name}${taken?'<br><small>사용 중</small>':''}</button>`; });
+    CHARS.forEach((c,i)=>{ const taken=ui.taken.includes(i)&&i!==myChar; h+=`<button data-i="${i}" ${taken?'disabled':''} style="border-color:${i===myChar?c.color:'transparent'}"><img src="assets/chars/${c.file}.png">${c.name}${taken?'<br><small>사용 중</small>':''}</button>`; });
     h+='</div>';
     if(myChar!=null) h+='<div class="msg">✔ '+CHARS[myChar].name+'(으)로 참가!<br>TV에서 시작을 기다려요</div>';
     h+='<button id="sensor" style="padding:14px 22px;font-size:18px">📳 흔들기 센서 켜기 (아이폰은 꼭)</button>';
@@ -122,6 +127,14 @@ function render(){
     main.innerHTML='<div class="msg">'+(ui.text||'')+'</div><div class="dpad"><div></div><button id="bU">▲</button><div></div><button id="bL">◀</button><div></div><button id="bR">▶</button><div></div><button id="bD">▼</button><div></div></div>';
     holdBtn(document.getElementById('bU'),'U'); holdBtn(document.getElementById('bD'),'D'); holdBtn(document.getElementById('bL'),'L'); holdBtn(document.getElementById('bR'),'R');
   }
+  else if(m==='swipe'){
+    main.innerHTML='<div class="big">👆 밀어서 이동</div><div class="msg">'+(ui.text||'')+'</div><div id="pad" style="width:100%;flex:1;border-radius:26px;background:rgba(255,255,255,.12);display:flex;align-items:center;justify-content:center;font-size:120px">✋</div>';
+    const pad=document.getElementById('pad'); let sx=0,sy=0,sent=false;
+    const st=(x,y)=>{sx=x;sy=y;sent=false;}, mv=(x,y)=>{ const dx=x-sx,dy=y-sy; if(Math.hypot(dx,dy)<28) return; const b=Math.abs(dx)>Math.abs(dy)?(dx>0?'R':'L'):(dy>0?'D':'U'); if(!sent||b!==sent){ send({t:'btn',b,d:1}); setTimeout(()=>send({t:'btn',b,d:0}),120); vib(12); pad.textContent={U:'⬆',D:'⬇',L:'⬅',R:'➡'}[b]; sent=b; sx=x; sy=y; } };
+    pad.addEventListener('touchstart',e=>{e.preventDefault();st(e.touches[0].clientX,e.touches[0].clientY);},{passive:false});
+    pad.addEventListener('touchmove',e=>{e.preventDefault();mv(e.touches[0].clientX,e.touches[0].clientY);},{passive:false});
+    let md=false; pad.addEventListener('mousedown',e=>{md=true;st(e.clientX,e.clientY);}); pad.addEventListener('mousemove',e=>{ if(md) mv(e.clientX,e.clientY); }); addEventListener('mouseup',()=>md=false);
+  }
   else if(m==='shake'){
     motionOn=true;
     main.innerHTML='<div class="big">📳 흔들어요!</div><div class="msg">'+(ui.text||'폰을 흔들면 달려요.<br>병사가 보면 가만히!')+'</div><div id="shakeMeter"><div id="shakeFill"></div></div><button id="tapRun" style="width:80%;height:22vh;font-size:26px">센서가 안 되면 여기를 연타</button>';
@@ -130,7 +143,7 @@ function render(){
   }
   else if(m==='dance'){
     motionOn=true;
-    main.innerHTML='<div class="big">💃 오른손에 폰을 들고</div><div class="msg">TV에 나오는 동작을 따라 해요!</div><div id="shakeMeter"><div id="shakeFill"></div></div>'+(ui.quiz?quizHTML(ui.quiz):'');
+    main.innerHTML='<div class="big">💃 오른손에 폰을 들고</div><div id="cue" style="font-size:110px;line-height:1">'+(lastCue?lastCue.arrow:'🎵')+'</div><div id="cueName" class="big">'+(lastCue?lastCue.name:'TV를 보고 따라 해요!')+'</div><div id="shakeMeter"><div id="shakeFill"></div></div>'+(ui.quiz?quizHTML(ui.quiz):'');
     bindQuiz();
   }
   else if(m==='quiz'){ main.innerHTML=quizHTML(ui); bindQuiz(); }
@@ -174,7 +187,7 @@ function onMotion(e){
   const mag=a?Math.hypot(ax,ay,az):Math.abs(Math.hypot(g.x,g.y,g.z)-9.8);
   motBuf.push([+ax.toFixed(1),+ay.toFixed(1),+az.toFixed(1),+(r.alpha||0).toFixed(0),+(r.beta||0).toFixed(0),+(r.gamma||0).toFixed(0),+mag.toFixed(1),Math.round(ori[2])]);
   const now=performance.now();
-  if(now-lastMotion>100){ lastMotion=now; send({t:'mot',s:motBuf}); const f=document.getElementById('shakeFill'); if(f){ const mm=Math.max(...motBuf.map(v=>v[6])); f.style.width=Math.min(100,mm*6)+'%'; } motBuf=[]; }
+  if(now-lastMotion>(dc&&dc.open?60:100)){ lastMotion=now; send({t:'mot',s:motBuf}); const f=document.getElementById('shakeFill'); if(f){ const mm=Math.max(...motBuf.map(v=>v[6])); f.style.width=Math.min(100,mm*6)+'%'; } motBuf=[]; }
 }
 connect();
 </script>

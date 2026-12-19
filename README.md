@@ -1,4 +1,4 @@
-# 아기 예수님께 선물 배달 — 크리스마스 파티 게임 v2.0
+# 아기 예수님께 선물 배달 — 크리스마스 파티 게임 v2.3
 
 TV(PC)에 게임 화면을 띄우고, 휴대폰으로 QR을 찍어 게임패드로 쓰는 5인 파티 게임입니다.
 
@@ -19,5 +19,8 @@ TV(PC)에 게임 화면을 띄우고, 휴대폰으로 QR을 찍어 게임패드�
 
 ## 내용 고치기
 - `js/common.js`: 캐릭터 순서·색, 성경 문제, 갈래길 그림, 노래, 율동 동작, 기본 설정
-- 그림 교체: `assets/chars/이름.png` (캐릭터), 스프라이트 시트는 `assets/sprites/character0N/` 에 같은 파일 이름으로 넣고 `common.js`의 `sprites` 경로를 적으면 적용
+- 그림 교체: `assets/chars/son.png · oh.png · mandu.png · dain.png · bbang.png` (손님·오·왕만두·다인·빵떡), 스프라이트 시트는 `assets/sprites/character0N/` 에 같은 파일 이름으로 넣고 `common.js`의 `sprites` 경로를 적으면 적용
 - 원본 스프라이트(WEBP)와 지시서: `sprites_original/`
+
+## 춤 포즈 그림 (선택)
+캐릭터별 춤 포즈 시트(3열 2행: 위·아래·왼쪽 / 오른쪽·흔들기·하트)를 `dance.png`로 캐릭터 스프라이트 폴더에 넣으면 공연 게임에서 사용합니다.
