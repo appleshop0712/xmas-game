@@ -120,14 +120,14 @@ const Desert={
 
 /* ---------- 3. 예루살렘 · 헤롯왕 병사 피하기 ---------- */
 const Herod={
-  enter(){ this.el=0; this.dur=35; this.goal=1110; this.ps={}; this.phase='safe'; this.pt=rand(2.5,4); this.order=[]; this.quiz=null;
+  enter(){ this.el=0; this.sp=0; this.dur=35; this.goal=1110; this.ps={}; this.phase='safe'; this.pt=rand(2.5,4); this.order=[]; this.quiz=null;
     const js=joined(); const ys=shuffle(js.map((c,k)=>360+k*(280/Math.max(1,js.length-1)))); js.forEach((ci,k)=>this.ps[ci]={x:80+rand(0,40),y:ys[k],y0:ys[k],ph:rand(0,6),v:0,stun:0,star:0,frz:0,fin:false,taps:P[ci].taps,pose:'run'});
     this.quizAt=[4,9,14,19,24,29].map(t=>t+rand(-0.5,0.5)); this.qi=0; uiAll({mode:'shake',text:'폰을 흔들면 달려요!<br>병사가 보면 가만히!'}); },
   update(dt){
     if(this.quiz){ if(activeQuiz===this.quiz) this.quiz.update(dt); return; }
-    this.el+=dt; const lv=LVF(); this.pt-=dt;
-    if(this.phase==='safe'&&this.pt<=0){ this.phase='warn'; this.pt=0.9; SFX.tick(); }
-    else if(this.phase==='warn'&&this.pt<=0){ this.phase='watch'; this.pt=rand(2.5,3.6)*lv; SFX.bell(); }
+    this.el+=dt; const lv=LVF(); this.pt-=dt; this.wt=(this.wt||0)+dt; { const tg=this.phase==='safe'?0:1; this.sp=(this.sp||0)+clamp(tg-(this.sp||0),-dt/1.0,dt/1.1); }
+    if(this.phase==='safe'&&this.pt<=0){ this.phase='warn'; this.pt=1.6; SFX.tick(); speak('병사가 온다!',{male:true,pitch:0.9,rate:1.2}); }
+    else if(this.phase==='warn'&&this.pt<=0){ this.phase='watch'; this.pt=rand(2.5,3.6)*lv; this.wt=0; SFX.bell(); speak('멈춰라!',{male:true,pitch:0.5,rate:1}); }
     else if(this.phase==='watch'&&this.pt<=0){ this.phase='safe'; this.pt=rand(1.8,3.2)/lv; }
     if(this.qi<this.quizAt.length&&this.el>=this.quizAt[this.qi]&&this.phase==='safe'){ this.qi++; this.startQuiz(); return; }
     for(const ci of joined()){ const p=this.ps[ci]; if(!p||p.fin) continue;
@@ -137,14 +137,14 @@ const Herod={
       if(p.stun>0){ p.stun-=dt; p.v=0; continue; }
       p.v+=taps*16; if(m>3) p.v+=(m-3)*30*dt; p.v*=Math.exp(-2.5*dt); p.v=Math.min(p.v,p.star>0?75:55);
       const moving=taps>0||m>4.5;
-      if(this.phase==='watch'&&moving&&p.star<=0){ p.x=Math.max(90,p.x-140); p.v=0; p.stun=1.2; addStar(ci,0); vib(ci,250); SFX.hit(); floatText('😱 들켰다!',p.x,p.y-150,'#ff8a8a'); continue; }
+      if(this.phase==='watch'&&this.wt>0.3&&moving&&p.star<=0){ p.x=Math.max(90,p.x-140); p.v=0; p.stun=1.2; addStar(ci,0); vib(ci,250); SFX.hit(); floatText('😱 들켰다!',p.x,p.y-150,'#ff8a8a'); continue; }
       p.x+=p.v*dt*1.0; p.y=p.y0+Math.sin(this.el*1.4+p.ph)*16;
       p.pose=this.phase==='watch'?(moving?'herod:surprise':'herod:freeze'):(p.v>8?'run':'herod:stop');
       if(p.x>=this.goal){ p.x=this.goal; p.fin=true; this.order.push(ci); SFX.ok(); vib(ci,200); floatText(this.order.length===1?'🥇 1등 도착!':'도착!',p.x-80,p.y-150); } }
     if(joined().every(c=>this.ps[c]?.fin)||this.el>=this.dur){ const rest=joined().filter(c=>!this.order.includes(c)).sort((a,b)=>this.ps[b].x-this.ps[a].x); endGame(this,'헤롯왕 병사 피하기',[...this.order,...rest],Object.fromEntries(joined().map(c=>[c,this.ps[c].fin?'성문 도착 '+(this.order.indexOf(c)+1)+'번째':'간 거리 '+Math.round((this.ps[c].x-90)/10.2)+'%']))); }
   },
-  startQuiz(){ const q=nextQuiz(); this.quiz=makeQuiz(q,{reward:(right)=>{ for(const ci of joined()){ const p=this.ps[ci]; if(!p||p.fin) continue; if(right.includes(ci)) p.star=3; else p.frz=3; } },
-    onEnd:()=>{ this.quiz=null; uiAll({mode:'shake',text:'폰을 흔들면 달려요!<br>병사가 보면 가만히!'}); for(const ci of joined()){ const p=this.ps[ci]; if(!p) continue; if(p.star>0) floatText('🌟 3초 자유 이동!',p.x,p.y-150,'#7cff9b'); else if(p.frz>0) floatText('🧊 3초 얼음!',p.x,p.y-150,'#9fd4ff'); } }}); },
+  startQuiz(){ const q=nextQuiz(); this.quiz=makeQuiz(q,{reward:(right)=>{ for(const ci of joined()){ const p=this.ps[ci]; if(!p||p.fin) continue; if(right.includes(ci)) p.star=2; else p.frz=2; } },
+    onEnd:()=>{ this.quiz=null; uiAll({mode:'shake',text:'폰을 흔들면 달려요!<br>병사가 보면 가만히!'}); for(const ci of joined()){ const p=this.ps[ci]; if(!p) continue; if(p.star>0) floatText('🌟 슈퍼모드 2초!',p.x,p.y-150,'#7cff9b'); else if(p.frz>0) floatText('🧊 2초 가만히!',p.x,p.y-150,'#9fd4ff'); } }}); },
   draw(){
     const g=ctx.createLinearGradient(0,0,0,H); g.addColorStop(0,'#f2a65a'); g.addColorStop(0.5,'#f7cf8d'); g.addColorStop(1,'#e2c08a'); ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
     ctx.fillStyle='#d1b07a'; ctx.fillRect(0,90,W,140); for(let x=0;x<W;x+=60){ ctx.fillStyle='#c39f68'; ctx.fillRect(x,70,40,30); }
@@ -152,7 +152,7 @@ const Herod={
     ctx.fillStyle='rgba(150,110,60,.18)'; for(let i=0;i<14;i++) { ctx.beginPath(); ctx.ellipse((i*173)%1100+40,300+(i*97)%360,60,10,0,0,7); ctx.fill(); }
     // 병사
     const watch=this.phase==='watch';
-    [[1000,300],[1060,450],[1000,600]].forEach(([sx,sy])=>{ drawSoldier(sx,sy,watch); });
+    const sp=this.sp||0; if(sp>0.02) [[1000,300],[1060,450],[1000,600]].forEach(([tx,ty],k)=>{ const e=clamp(sp*1.3-k*0.15,0,1); if(e<=0) return; const sx=1210+(tx-1210)*e, sy=640+(ty-640)*e; ctx.save(); ctx.globalAlpha=clamp(e*4,0,1); drawSoldier(sx,sy+(e<1?Math.abs(Math.sin(this.el*12+k))*-6:0),watch); ctx.restore(); });
     for(const ci of joined().slice().sort((a,b)=>this.ps[a].y-this.ps[b].y)){ const p=this.ps[ci]; if(!p) continue;
       if(p.star>0){ ctx.save(); ctx.globalAlpha=0.5; ctx.fillStyle=`hsl(${(this.el*400)%360},90%,60%)`; ctx.beginPath(); ctx.arc(p.x,p.y-50,62,0,7); ctx.fill(); ctx.restore(); }
       if(p.frz>0){ ctx.fillStyle='rgba(160,220,255,.45)'; rr(p.x-45,p.y-115,90,118,16); ctx.fill(); }
@@ -161,7 +161,7 @@ const Herod={
     else if(this.phase==='warn') txt('⚠️ 헤롯왕의 병사가 돌아본다!',W/2,170,50,'#ff9f43');
     else txt('📳 폰을 흔들어 달려요!',W/2,170,40,'#fff');
     scoreBar(); drawTimer(this);
-    if(this.quiz){ txt('📖 퀴즈! 맞히면 3초 자유 이동, 틀리면 3초 얼음',W/2,60,26,'#ffe66b'); drawQuiz(this.quiz,true); }
+    if(this.quiz){ txt('📖 퀴즈! 맞히면 슈퍼모드 2초, 틀리면 2초 가만히',W/2,60,26,'#ffe66b'); drawQuiz(this.quiz,true); }
   }
 };
 function drawSoldier(sx,sy,watch){
