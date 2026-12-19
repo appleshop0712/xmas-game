@@ -10,7 +10,7 @@ const pick=a=>a[Math.floor(Math.random()*a.length)];
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 let S=Object.assign({},DEFAULT_SETTINGS,JSON.parse(localStorage.getItem('xmas_settings')||'{}'));
-if(S.qv!==30){ S.quizPerBreak=5; S.qv=30; }
+if(S.qv!==31){ S.quizPerBreak=5; S.level=2; S.levelMode='fixed'; S.qv=31; }
 function saveS(){ localStorage.setItem('xmas_settings',JSON.stringify(S)); }
 
 function rr(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
@@ -289,7 +289,7 @@ let lastGameAt=0;
 
 // ---------- 로비 ----------
 let qrImg=null;
-const VER='30';
+const VER='35';
 function padBase(){ return location.href.split('?')[0].split('#')[0].replace(/[^/]*$/,'')+'pad.html'; }
 function padURL(){ return padBase()+'?r='+room+'&v='+VER; }
 function makeQR(){ try{ const q=qrcode(0,'M'); q.addData(padURL()); q.make(); const im=new Image(); im.src=q.createDataURL(8,2); qrImg=im; }catch(e){} }
@@ -300,8 +300,8 @@ const Lobby={
   update(dt){ this.t+=dt; if(this.warn>0) this.warn-=dt; },
   key(k){ if(k==='Enter') this.start(); if(k==='KeyK') addKB(1); if(k==='KeyL') addKB(2); },
   draw(){
-    nightSky(); drawSnow();
-    txt('🎁 아기 예수님께 선물 배달',W/2+260,175,46,'#ffe66b'); txt('크리스마스 파티 게임',W/2+260,228,30,'#fff'); txt(S.bgm===false?'배경음악 꺼짐':'배경음악 켜짐',W/2+380,86,18,'#ccd','left');
+    nightSky(); drawSnow(); txt('v'+VER,W-20,H-14,16,'rgba(255,255,255,.6)','right');
+    txt('🎁 아기 예수님께 선물 배달',W/2+260,175,46,'#ffe66b'); txt('Happy Birthday, Jesus!',W/2+260,228,34,'#fff'); txt(S.bgm===false?'배경음악 꺼짐':'배경음악 켜짐',W/2+380,86,18,'#ccd','left');
     panel(40,60,440,600,'rgba(255,255,255,.95)',24);
     txt('📱 폰으로 QR을 찍어요',260,105,28,'#7a1f1f','center',false);
     if(qrImg&&qrImg.complete) ctx.drawImage(qrImg,90,135,340,340); else txt('QR 준비 중…',260,300,24,'#555','center',false,false);
@@ -397,8 +397,7 @@ const GAME_INFO={
 let curLevel=2;
 const GameIntro={
   enter(id){ this.id=id; this.t=0; this.info=GAME_INFO[id]; this.phase='show'; this.picker=null; SFX.bell(); if(bgm.paused) playBgm(irand(0,SONGS.length-1));
-    this.phase='pick'; uiAll({mode:'level'});
-    this.btns=LEVELS.map((l,i)=>({x:W/2-5*120+i*240-110+120,y:470,w:220,h:76,size:30,label:(i+1)+'. '+l,fn:()=>this.setLevel(i)})); },
+    curLevel=S.level; uiAll({mode:'wait',text:this.info.title+'<br>곧 시작해요!'}); },
   setLevel(i){ if(this.phase!=='pick') return; curLevel=i; S.level=i; saveS(); this.phase='show'; this.t=2; this.btns=[]; SFX.ok(); uiAll({mode:'wait',text:'난이도: '+LEVELS[i]+'<br>곧 시작해요!'}); },
   onLevel(ci,i){ this.setLevel(i); },
   update(dt){ this.t+=dt; if(this.phase==='pick') return; if(this.t>5) this.start(); },
