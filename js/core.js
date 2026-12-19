@@ -289,7 +289,7 @@ let lastGameAt=0;
 
 // ---------- 로비 ----------
 let qrImg=null;
-const VER='26';
+const VER='27';
 function padBase(){ return location.href.split('?')[0].split('#')[0].replace(/[^/]*$/,'')+'pad.html'; }
 function padURL(){ return padBase()+'?r='+room+'&v='+VER; }
 function makeQR(){ try{ const q=qrcode(0,'M'); q.addData(padURL()); q.make(); const im=new Image(); im.src=q.createDataURL(8,2); qrImg=im; }catch(e){} }
@@ -301,6 +301,7 @@ const Lobby={
   key(k){ if(k==='Enter') this.start(); if(k==='KeyK') addKB(1); if(k==='KeyL') addKB(2); },
   draw(){
     nightSky(); drawSnow();
+    { const mv=speechSynthesis.getVoices().find(x=>x.lang&&x.lang.toLowerCase().startsWith('ko')&&/injoon|male|남/i.test(x.name)); txt('v'+VER+' · 남자 목소리: '+(mv?'있음 ('+mv.name.split(' ').slice(0,2).join(' ')+')':'없음 → 엣지로 열어 주세요'),W-20,H-14,16,mv?'#9fe8a8':'#ffb0b0','right'); }
     txt('🎁 아기 예수님께 선물 배달',W/2+260,175,46,'#ffe66b'); txt('크리스마스 파티 게임',W/2+260,228,30,'#fff'); txt(S.bgm===false?'배경음악 꺼짐':'배경음악 켜짐',W/2+380,86,18,'#ccd','left');
     panel(40,60,440,600,'rgba(255,255,255,.95)',24);
     txt('📱 폰으로 QR을 찍어요',260,105,28,'#7a1f1f','center',false);
