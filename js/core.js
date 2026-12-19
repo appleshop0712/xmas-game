@@ -86,8 +86,9 @@ const SFX={
 };
 // 배경음악 (공연 노래를 작게)
 const bgm=new Audio(); bgm.loop=true; let bgmWant=null;
-function playBgm(i,vol=0.25){ const src=SONGS[i].file; if(!bgm.src.endsWith(src)) bgm.src=src; bgm.playbackRate=1; bgm.volume=vol*S.volume; bgm.play().catch(()=>{}); bgmWant=i; }
+function playBgm(i,vol=0.25){ bgmWant=i; if(S.bgm===false) return; const src=SONGS[i].file; if(!bgm.src.endsWith(src)) bgm.src=src; bgm.playbackRate=1; bgm.volume=vol*S.volume; bgm.play().catch(()=>{}); bgmWant=i; }
 function stopBgm(){ bgm.pause(); bgmWant=null; }
+function toggleBgm(){ S.bgm=S.bgm===false; saveS(); if(!S.bgm) bgm.pause(); else if(bgmWant!=null) playBgm(bgmWant,0.18); }
 // 읽어 주기
 let koVoice=null;
 function loadVoice(){ const v=speechSynthesis.getVoices(); koVoice=v.find(x=>x.lang&&x.lang.startsWith('ko'))||null; }
@@ -98,20 +99,19 @@ function speak(t){ try{ speechSynthesis.cancel(); const u=new SpeechSynthesisUtt
 const P={};                 // ci -> {ci,pid,conn,kb,stars,input,mot,taps,connected}
 let pending=[];            // 아직 캐릭터를 안 고른 연결
 const room=Array.from({length:5},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[irand(0,31)]).join('');
-let mq=null, brokerIdx=0, netStatus='연결 준비 중…';
-const BROKERS=['wss://broker.hivemq.com:8884/mqtt','wss://broker.emqx.io:8084/mqtt'];
-const conns={};
+let netStatus='연결 준비 중…', netOk=0;
+const BROKERS=['wss://broker.hivemq.com:8884/mqtt','wss://broker.emqx.io:8084/mqtt','wss://test.mosquitto.org:8081/mqtt'];
+const conns={}, mqs=[];
 function players(){ return CHARS.map((c,i)=>P[i]).filter(Boolean); }
 function joined(){ return players().map(p=>p.ci); }
 function joinAllowed(){ return [Lobby,MapScene].includes(scene)||paused; }
-function getConn(pid){ if(!conns[pid]) conns[pid]={pid,open:true,last:performance.now(),send(o){ if(mq) mq.publish('xg/'+room+'/p/'+pid,JSON.stringify(o)); }}; return conns[pid]; }
-function startNet(){ if(typeof mqtt==='undefined'){ netStatus='인터넷 연결이 없어 폰을 쓸 수 없어요 (키보드로는 가능)'; return; } connectBroker(0); }
+function getConn(pid){ if(!conns[pid]) conns[pid]={pid,open:true,last:performance.now(),via:null,send(o){ const c=this.via||mqs.find(Boolean); if(c) c.publish('xg/'+room+'/p/'+pid,JSON.stringify(o)); }}; return conns[pid]; }
+function startNet(){ if(typeof mqtt==='undefined'){ netStatus='인터넷 연결이 없어 폰을 쓸 수 없어요 (키보드로는 가능)'; return; } netStatus='서버에 연결하는 중…'; BROKERS.forEach((u,i)=>connectBroker(i));
+  setTimeout(()=>{ if(!netOk) netStatus='서버에 연결하지 못했어요. 인터넷을 확인하고 새로고침 해 주세요'; },9000); }
 function connectBroker(i){
-  brokerIdx=i; netStatus='서버에 연결하는 중…'; let ok=false;
-  const c=mqtt.connect(BROKERS[i],{clientId:'xgh_'+room+'_'+Math.random().toString(16).slice(2,8),clean:true,connectTimeout:6000,reconnectPeriod:3000});
-  c.on('connect',()=>{ ok=true; mq=c; c.subscribe('xg/'+room+'/h'); netStatus='폰으로 QR을 찍어 들어오세요'; makeQR(); });
-  c.on('message',(t,buf)=>{ let m; try{ m=JSON.parse(buf.toString()); }catch(e){ return; } if(!m.pid) return; const conn=getConn(m.pid); conn.last=performance.now(); if(m.t==='ping') return; onMsg(conn,m); });
-  setTimeout(()=>{ if(ok) return; if(i+1<BROKERS.length){ try{c.end(true);}catch(e){} connectBroker(i+1); } else netStatus='서버에 연결하지 못했어요. 인터넷을 확인하고 새로고침 해 주세요'; },7000);
+  let c; try{ c=mqtt.connect(BROKERS[i],{clientId:'xgh_'+room+'_'+i+'_'+Math.random().toString(16).slice(2,6),clean:true,connectTimeout:8000,reconnectPeriod:4000}); }catch(e){ return; }
+  c.on('connect',()=>{ if(!mqs[i]){ mqs[i]=c; netOk++; } c.subscribe('xg/'+room+'/h'); netStatus='폰으로 QR을 찍거나 주소에 들어와 방 번호를 넣어요'; if(!qrImg) makeQR(); });
+  c.on('message',(t,buf)=>{ let m; try{ m=JSON.parse(buf.toString()); }catch(e){ return; } if(!m.pid) return; const conn=getConn(m.pid); conn.via=c; conn.last=performance.now(); if(m.t==='ping') return; onMsg(conn,m); });
 }
 function isOnline(p){ return p.kb||(p.conn&&performance.now()-p.conn.last<9000); }
 function send(ci,o){ const p=P[ci]; if(p&&p.conn&&p.conn.open) p.conn.send(o); }
@@ -158,6 +158,7 @@ addEventListener('keydown',e=>{
   for(const p of players()) if(p.kb){ for(const b in KB[p.kb]) if(KB[p.kb][b]===e.code){ p.input[b]=true; p.taps++; kbAnswer(p.ci,b); if(scene.onBtn) scene.onBtn(p.ci,b); } }
   if(e.code==='KeyF'){ if(!document.fullscreenElement) document.documentElement.requestFullscreen().catch(()=>{}); else document.exitFullscreen(); return; }
   if(e.code==='KeyP'||e.code==='Escape'){ togglePause(); return; }
+  if(e.code==='KeyB'){ toggleBgm(); return; }
   if(paused){ if(e.code==='KeyM') goMap(); return; }
   if(e.code==='KeyM'&&gameScenes().includes(scene)){ askMap=!askMap; return; }
   if(askMap){ if(e.code==='Enter') goMap(); return; }
@@ -186,9 +187,9 @@ cv.addEventListener('mousedown',e=>{ Object.assign(mouse,toGame(e)); au();
 let paused=false, askMap=false;
 function gameScenes(){ return [GameIntro,Ski,Desert,Herod,Maze,Dance,QuizBreak]; }
 function topButtons(){
-  const b=[{x:W-58,y:8,w:48,h:44,label:'⚙',fn:openPanel}];
-  if(scene!==Lobby) b.push({x:W-112,y:8,w:48,h:44,label:paused?'▶':'⏸',fn:togglePause});
-  if(gameScenes().includes(scene)) b.push({x:W-166,y:8,w:48,h:44,label:'🗺',fn:()=>{askMap=true;}});
+  const b=[{x:W-58,y:8,w:48,h:44,label:'⚙',fn:openPanel},{x:W-112,y:8,w:48,h:44,label:S.bgm===false?'🔇':'🔊',fn:toggleBgm}];
+  if(scene!==Lobby) b.push({x:W-166,y:8,w:48,h:44,label:paused?'▶':'⏸',fn:togglePause});
+  if(gameScenes().includes(scene)) b.push({x:W-220,y:8,w:48,h:44,label:'🗺',fn:()=>{askMap=true;}});
   return b;
 }
 function drawTopButtons(){ for(const b of topButtons()){ const on=inBox(mouse,b); rr(b.x,b.y,b.w,b.h,12); ctx.fillStyle=on?'rgba(255,230,107,.95)':'rgba(0,0,0,.45)'; ctx.fill(); emoji(b.label,b.x+b.w/2,b.y+b.h/2+2,24); } }
@@ -281,7 +282,9 @@ let lastGameAt=0;
 
 // ---------- 로비 ----------
 let qrImg=null;
-function padURL(){ const base=location.href.split('?')[0].replace(/[^/]*$/,''); return base+'pad.html?r='+room+'&b='+brokerIdx; }
+const VER='22';
+function padBase(){ return location.href.split('?')[0].split('#')[0].replace(/[^/]*$/,'')+'pad.html'; }
+function padURL(){ return padBase()+'?r='+room+'&v='+VER; }
 function makeQR(){ try{ const q=qrcode(0,'M'); q.addData(padURL()); q.make(); const im=new Image(); im.src=q.createDataURL(8,2); qrImg=im; }catch(e){} }
 const Lobby={
   enter(){ this.t=0; uiAll(()=>({mode:'lobby',taken:joined()})); refreshLobby(); playBgm(0,0.18);
@@ -296,8 +299,9 @@ const Lobby={
     txt('📱 폰으로 QR을 찍어요',260,105,28,'#7a1f1f','center',false);
     if(qrImg&&qrImg.complete) ctx.drawImage(qrImg,90,135,340,340); else txt('QR 준비 중…',260,300,24,'#555','center',false,false);
     txt('방 번호 '+room,260,505,30,'#a8242b','center',false);
-    wrap(netStatus,400,17,false).forEach((l,i)=>txt(l,260,545+i*22,17,'#444','center',false,false));
-    if(location.protocol==='file:') { txt('※ 파일로 열면 폰 연결이 안 돼요',260,600,16,'#c0392b','center',false); txt('GitHub 주소로 열어 주세요',260,622,16,'#c0392b','center',false); }
+    txt('QR이 안 되면 폰에서 이 주소로:',260,540,15,'#444','center',false,false); txt(padBase().replace(/^https?:\/\//,''),260,560,15,'#1f3c7a','center',false);
+    wrap(netStatus,400,15,false).forEach((l,i)=>txt(l,260,585+i*20,15,'#666','center',false,false));
+    if(location.protocol==='file:') txt('※ 파일로 열면 폰 연결이 안 돼요 (GitHub 주소로)',260,625,15,'#c0392b','center',false);
     txt('폰 없을 때: K = 키보드(WASD) · L = 키보드(방향키)',260,645,13,'#666','center',false,false);
     // 자리
     const xs=[560,700,840,980,1120];
