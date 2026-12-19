@@ -97,7 +97,7 @@ if('speechSynthesis' in window){ loadVoice(); speechSynthesis.onvoiceschanged=lo
 let duckers=[];
 function duck(on){ const f=on?0.25:1; if(!bgm.paused) bgm.volume=(S.bgm===false?0:0.18*S.volume)*f; for(const a of duckers) if(a&&a._base!=null) a.volume=a._base*f; }
 function speak(t,opt={}){ try{ speechSynthesis.cancel(); t=String(t).replace(/[^\p{L}\p{N}\s.,!?~()]/gu,' '); const u=new SpeechSynthesisUtterance(t); u.lang='ko-KR';
-  let v=koVoice; if(opt.male){ const m=speechSynthesis.getVoices().filter(x=>x.lang&&x.lang.toLowerCase().startsWith('ko')).find(x=>/injoon|male|남/i.test(x.name)); if(m) v=m; u.pitch=m?1:0.55; } else u.pitch=1.2;
+  let v=koVoice; if(opt.male){ const m=speechSynthesis.getVoices().filter(x=>x.lang&&x.lang.toLowerCase().startsWith('ko')).find(x=>/injoon|male|남/i.test(x.name)); if(m) v=m; u.pitch=opt.pitch!=null?(m?opt.pitch:opt.pitch*0.6):(m?1:0.55); } else u.pitch=1.2;
   if(v) u.voice=v; u.rate=opt.rate||1.25; u.volume=S.volume; u.onstart=()=>duck(true); u.onend=()=>duck(false); u.onerror=()=>duck(false); speechSynthesis.speak(u);}catch(e){} }
 
 /* ===================== 플레이어 / 연결 ===================== */
@@ -289,7 +289,7 @@ let lastGameAt=0;
 
 // ---------- 로비 ----------
 let qrImg=null;
-const VER='25';
+const VER='26';
 function padBase(){ return location.href.split('?')[0].split('#')[0].replace(/[^/]*$/,'')+'pad.html'; }
 function padURL(){ return padBase()+'?r='+room+'&v='+VER; }
 function makeQR(){ try{ const q=qrcode(0,'M'); q.addData(padURL()); q.make(); const im=new Image(); im.src=q.createDataURL(8,2); qrImg=im; }catch(e){} }
@@ -323,9 +323,9 @@ const Lobby={
 // ---------- 하늘의 말씀 ----------
 const Intro={
   enter(){ this.t=0; this.i=-1; this.lt=0; uiAll({mode:'wait',text:'☁️ 하늘을 봐요!'}); SFX.bell(); },
-  update(dt){ this.t+=dt; this.lt+=dt; if(this.i===-1&&this.t>1.4){ this.i=0; this.lt=0; speak(GOD_LINES[0],{rate:1}); }
-    if(this.i>=0&&this.i<GOD_LINES.length&&this.lt>3.2) this.next(); if(this.i===GOD_LINES.length&&this.lt>2.8) this.done(); },
-  next(){ if(this.i<0) return; this.i++; this.lt=0; if(this.i<GOD_LINES.length){ speak(GOD_LINES[this.i],{rate:1}); SFX.bell(); } else if(this.i===GOD_LINES.length){ speak(MANDU_GO,{male:true,rate:1.05}); SFX.join(); } else this.done(); },
+  update(dt){ this.t+=dt; this.lt+=dt; if(this.i===-1&&this.t>1.4){ this.i=0; this.lt=0; speak(GOD_LINES[0],{male:true,pitch:0.45,rate:0.85}); }
+    if(this.i>=0&&this.i<GOD_LINES.length&&this.lt>3.2&&(!speechSynthesis.speaking||this.lt>9)) this.next(); if(this.i===GOD_LINES.length&&this.lt>2.8) this.done(); },
+  next(){ if(this.i<0) return; this.i++; this.lt=0; if(this.i<GOD_LINES.length){ speak(GOD_LINES[this.i],{male:true,pitch:0.45,rate:0.85}); SFX.bell(); } else if(this.i===GOD_LINES.length){ speak(MANDU_GO,{male:true,pitch:1.35,rate:1.15}); SFX.join(); } else this.done(); },
   done(){ go(MapScene,true); },
   key(k){ if(k==='Enter'||k==='Space') this.next(); },
   click(){ this.next(); },
