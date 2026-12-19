@@ -2,8 +2,8 @@
    미니게임 5개 (5명이 한 화면에서 함께)
    ===================================================== */
 const LVF=()=>[0.75,0.88,1,1.12,1.25][curLevel];
-function setupDouble(g){ g.dbl=S.doubleStar?{start:rand(g.dur*0.25,g.dur*0.55),len:10}:null; g.dblShown=false; }
-function updateDouble(g,extra=false){ const on=extra||(g.dbl&&g.el>=g.dbl.start&&g.el<g.dbl.start+g.dbl.len); if(on&&!doubleOn){ SFX.fanfare(); speak('더블 별!'); } doubleOn=!!on; }
+function setupDouble(g){ g.dbl=null; }
+function updateDouble(g){ doubleOn=false; }
 function drawTimer(g){ const left=Math.max(0,Math.ceil(g.dur-g.el)); panel(W/2-70,8,140,44,'rgba(0,0,0,.55)',14); txt('⏱ '+left,W/2,31,26,left<=5?'#ff6b6b':'#fff'); }
 function drawDouble(){ if(doubleOn){ const s=1+Math.sin(performance.now()/120)*0.05; ctx.save(); ctx.translate(W/2,86); ctx.scale(s,s); panel(-150,-24,300,48,'rgba(255,200,0,.9)',24); txt('⭐×2 더블 별!',0,1,28,'#7a1f1f','center',false); ctx.restore(); } }
 function spread(js,i,cx=640,gap=170){ return cx+(i-(js.length-1)/2)*gap; }
@@ -13,12 +13,12 @@ const _rankNext=RankScene.next; RankScene.next=function(){ if(S.mapMode==='journ
 
 /* ---------- 1. 설원 산맥 · 스키 ---------- */
 const Ski={
-  enter(){ this.el=0; this.dur=30; this.objs=[]; this.spawn=0.4; this.off=0; this.ps={}; this.msg=null;
+  enter(){ this.el=0; this.dur=40; this.objs=[]; this.spawn=0.4; this.off=0; this.ps={}; this.msg=null;
     const js=joined(); js.forEach((ci,k)=>this.ps[ci]={x:spread(js,k),vx:0,dir:0,stun:0,shield:0,magnet:0,score:0});
-    this.gate={at:rand(12,15),obj:null,q:null,res:null}; setupDouble(this); uiAll({mode:'lr',text:'◀ ▶ 로 좌우 이동!'}); },
+    this.gateTimes=[5,12,19,26,33].map(t=>t+rand(-0.5,0.5)); this.gi=0; this.gate=null; setupDouble(this); uiAll({mode:'lr',text:'◀ ▶ 로 좌우 이동!'}); },
   get py(){ return 600; },
   update(dt){
-    this.el+=dt; updateDouble(this,this.el>this.dur-5); const lv=LVF(); const speed=(255+this.el*7)*lv; this.off=(this.off+speed*dt)%160;
+    this.el+=dt; updateDouble(this); const lv=LVF(); const speed=(255+this.el*7)*lv; this.off=(this.off+speed*dt)%160;
     for(const ci of joined()){ const p=this.ps[ci]; if(!p) continue; const inp=P[ci].input; let d=0;
       if(p.stun>0){ p.stun-=dt; } else d=(inp.L?-1:0)+(inp.R?1:0);
       p.vx+=(d*500-p.vx)*Math.min(1,dt*9); p.x+=p.vx*dt; p.dir=p.vx/500; p.x=clamp(p.x,150,1130); if(p.shield>0)p.shield-=dt; if(p.magnet>0)p.magnet-=dt; }
@@ -26,14 +26,16 @@ const Ski={
     this.spawn-=dt; if(this.spawn<=0&&this.el<this.dur-1){ this.spawn=Math.max(0.28,0.75-this.el*0.012)/lv;
       this.objs.push({k:pick(['tree','tree','rock','snowman']),x:rand(160,1120),y:-60,hit:{}});
       const r=Math.random();
-      if(r<0.45) this.objs.push({k:'star',x:rand(160,1120),y:-140,hit:{}});
-      else if(r<0.5) this.objs.push({k:'gold',x:rand(160,1120),y:-140,hit:{}});
-      else if(r<0.56) this.objs.push({k:'candle',x:rand(160,1120),y:-140,hit:{}});
-      else if(r<0.68){ const low=rankBy(Object.fromEntries(joined().map(c=>[c,this.ps[c]?.score||0]))).slice(-2); const tx=low.length&&Math.random()<0.7?this.ps[pick(low)].x+rand(-60,60):rand(160,1120); this.objs.push({k:'gift',x:clamp(tx,160,1120),y:-140,hit:{}}); } }
+      if(Math.random()<0.5) this.objs.push({k:'star',x:rand(160,1120),y:-220,hit:{}});
+      if(r<0.55) this.objs.push({k:'star',x:rand(160,1120),y:-140,hit:{}});
+      else if(r<0.62) this.objs.push({k:'gold',x:rand(160,1120),y:-140,hit:{}});
+      else if(r<0.69) this.objs.push({k:'candle',x:rand(160,1120),y:-140,hit:{}});
+      else if(r<0.88){ const low=rankBy(Object.fromEntries(joined().map(c=>[c,this.ps[c]?.score||0]))).slice(-2); const tx=low.length&&Math.random()<0.7?this.ps[pick(low)].x+rand(-60,60):rand(160,1120); this.objs.push({k:'gift',x:clamp(tx,160,1120),y:-140,hit:{}}); } }
     // 퀴즈 문
-    const G=this.gate; if(!G.obj&&this.el>=G.at){ G.q=nextQuiz(q=>q.ox); G.obj={y:-80}; speak(G.q.q); SFX.bell(); }
-    if(G.obj&&!G.res){ G.obj.y+=110*dt; if(G.obj.y>=this.py){ G.res={t:0,right:[]}; for(const ci of joined()){ const p=this.ps[ci]; if(!p) continue; const a=p.x<640?0:1; if(a===G.q.a){ G.res.right.push(ci); addStar(ci,3,p.x,this.py-140,true); p.score+=3; } } G.res.right.length?SFX.ok():SFX.bad(); } }
-    if(G.res){ G.res.t+=dt; }
+    if(!this.gate&&this.gi<this.gateTimes.length&&this.el>=this.gateTimes[this.gi]){ this.gi++; this.gate={q:nextQuiz(q=>q.ox),obj:{y:-80},res:null}; speak(this.gate.q.q); SFX.bell(); }
+    const G=this.gate||{};
+    if(G.obj&&!G.res){ G.obj.y+=110*dt; if(G.obj.y>=this.py){ G.res={t:0,right:[]}; for(const ci of joined()){ const p=this.ps[ci]; if(!p) continue; const a=p.x<640?0:1; if(a===G.q.a){ G.res.right.push(ci); addStar(ci,3,p.x,this.py-140,true); p.score+=3; } } G.res.right.length?SFX.ok():SFX.bad(); padResult(joined(),G.res.right); } }
+    if(G.res){ G.res.t+=dt; if(G.res.t>2.5) this.gate=null; }
     for(const o of this.objs){ o.y+=speed*dt;
       for(const ci of joined()){ const p=this.ps[ci]; if(!p||o.hit[ci]) continue;
         if(p.magnet>0&&(o.k==='star'||o.k==='gold')&&Math.abs(o.x-p.x)<170&&o.y>this.py-260&&o.y<this.py){ o.x+=(p.x-o.x)*Math.min(1,dt*6); }
@@ -53,7 +55,7 @@ const Ski={
     const g=ctx.createLinearGradient(0,0,0,H); g.addColorStop(0,'#dbe8f7'); g.addColorStop(1,'#ffffff'); ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
     ctx.strokeStyle='rgba(120,150,200,.25)'; ctx.lineWidth=3; for(let y=-160+this.off;y<H;y+=160){ for(const x of [380,640,900]){ ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x+10,y+70); ctx.stroke(); } }
     for(let y=-160+this.off;y<H+160;y+=160){ emoji('🌲',60,y,80); emoji('🌲',W-60,y+80,80); emoji('🌲',120,y+80,56); emoji('🌲',W-120,y,56); }
-    const G=this.gate; if(G.obj&&(!G.res||G.res.t<2.5)){ const y=Math.min(G.obj.y,this.py);
+    const G=this.gate||{}; if(G.obj&&(!G.res||G.res.t<2.5)){ const y=Math.min(G.obj.y,this.py);
       ctx.fillStyle='rgba(42,106,216,.25)'; ctx.fillRect(150,y-60,490,70); ctx.fillStyle='rgba(216,50,42,.25)'; ctx.fillRect(640,y-60,490,70);
       ctx.fillStyle='#7a4a1f'; [150,636,1126].forEach(x=>ctx.fillRect(x-6,y-100,12,110)); ctx.fillRect(150,y-104,980,12);
       txt('O',395,y-30,70,'#2a6ad8'); txt('X',885,y-30,70,'#d8322a');
@@ -66,13 +68,13 @@ const Ski={
       if(p.magnet>0) emoji('🧲',p.x+44,this.py-120,28);
       drawChar(ci,p.x,this.py,110,p.stun>0?'ski:fall':p.dir<-0.3?'ski:left':p.dir>0.3?'ski:right':'ski:neutral',this.el,false,p.stun>0&&Math.floor(p.stun*10)%2?0.5:1);
       nameTag(ci,p.x,this.py+22,16); }
-    scoreBar(); drawTimer(this); drawDouble(); if(this.el>this.dur-5) txt('마지막 5초 별 2배!',W/2,130,30,'#e67e22');
+    scoreBar(); drawTimer(this); 
   }
 };
 
 /* ---------- 2. 실크로드 사막 · 그림 갈래길 ---------- */
 const Desert={
-  enter(){ this.el=0; this.dur=45; this.objs=[]; this.spawn=1; this.off=0; this.ps={}; this.fork=null; this.forkTimes=[rand(6,9),rand(19,22),rand(32,35)]; this.fi=0;
+  enter(){ this.el=0; this.dur=56; this.objs=[]; this.spawn=1; this.off=0; this.ps={}; this.fork=null; this.forkTimes=[5,12,19,26,33,40,47].map(t=>t+rand(-0.8,0.8)); this.fi=0;
     const js=joined(); js.forEach((ci,k)=>this.ps[ci]={x:spread(js,k,640,160),vx:0,dir:0,stun:0,score:0,chase:0});
     setupDouble(this); uiAll({mode:'lr',text:'◀ ▶ 로 짐승을 피해요!'}); },
   py:610, paths:[330,640,950],
@@ -86,13 +88,13 @@ const Desert={
     this.el+=dt; updateDouble(this); const lv=LVF(); const speed=270*lv; this.off=(this.off+speed*dt)%120;
     for(const ci of joined()){ const p=this.ps[ci]; if(!p) continue; const inp=P[ci].input; let d=0; if(p.stun>0) p.stun-=dt; else d=(inp.L?-1:0)+(inp.R?1:0); p.vx+=(d*470-p.vx)*Math.min(1,dt*9); p.x+=p.vx*dt; p.dir=p.vx/470; p.x=clamp(p.x,220,1060); if(p.chase>0)p.chase-=dt; }
     if(this.fi<this.forkTimes.length&&this.el>=this.forkTimes[this.fi]){ this.fi++; this.startFork(); return; }
-    this.spawn-=dt; if(this.spawn<=0&&this.el<this.dur-1){ this.spawn=rand(0.45,0.8)/lv; if(Math.random()<0.62) this.objs.push({k:pick(['🐺','🦁','🐍','🐗']),x:rand(230,1050),y:-60,hit:{}}); else this.objs.push({k:'⭐',x:rand(230,1050),y:-60,hit:{},star:1}); }
+    this.spawn-=dt; if(this.spawn<=0&&this.el<this.dur-1){ this.spawn=rand(0.32,0.55)/lv; if(Math.random()<0.6) this.objs.push({k:pick(['🐺','🦁','🐍','🐗']),x:rand(230,1050),y:-60,hit:{}}); else this.objs.push({k:'⭐',x:rand(230,1050),y:-60,hit:{},star:1}); if(Math.random()<0.3) this.objs.push({k:'⭐',x:rand(230,1050),y:-150,hit:{},star:1}); }
     for(const o of this.objs){ o.y+=speed*dt; for(const ci of joined()){ const p=this.ps[ci]; if(!p||o.hit[ci]) continue; if(Math.abs(o.x-p.x)<(o.star?56:42)&&Math.abs(o.y-(this.py-40))<(o.star?48:36)){ o.hit[ci]=1; if(o.star){ p.score+=addStar(ci,1,p.x,this.py-150); o.gone=1; } else if(p.stun<=0){ p.stun=0.8; p.score+=addStar(ci,-1,p.x,this.py-150); SFX.hit(); } } } }
     this.objs=this.objs.filter(o=>o.y<H+80&&!o.gone);
     if(this.el>=this.dur){ const sc=Object.fromEntries(joined().map(c=>[c,this.ps[c]?.score||0])); endGame(this,'그림 갈래길',rankBy(sc),Object.fromEntries(joined().map(c=>[c,'모은 별 '+(this.ps[c]?.score||0)]))); }
   },
   startFork(){ const good=pick(FORK_PICS.filter(f=>f.ok)), bad=shuffle(FORK_PICS.filter(f=>!f.ok)).slice(0,2); const ch=shuffle([good,...bad]);
-    const q={q:'예수님 탄생과 관련된 길은?',a:ch.indexOf(good)}; SFX.bell(); this.objs=[];
+    const q={q:'예수님 탄생과 관련된 내용은?',a:ch.indexOf(good)}; SFX.bell(); this.objs=[];
     this.fork={ch,move:0,quiz:makeQuiz(q,{kind:'pics',choices:ch.map(c=>({em:c.em,label:c.label})),revealTime:0.1,
       reward:(right)=>{ for(const ci of joined()){ const p=this.ps[ci]; const a=this.fork.quiz.ans[ci]; if(!p||a==null) continue; if(a===q.a) p.score+=addStar(ci,3,this.paths[a],this.py-170); else { p.chase=2.5; p.score+=addStar(ci,-1,this.paths[a],this.py-170); } } },
       onEnd:()=>{ this.fork.move=0.001; }})}; },
@@ -102,7 +104,7 @@ const Desert={
     for(let y=-120+this.off;y<H+120;y+=120){ emoji('🌵',90,y,56); emoji('🌴',W-90,y+60,60); emoji('🪨',150,y+70,34); }
     const F=this.fork;
     if(F){ ctx.fillStyle='rgba(0,0,0,.25)'; ctx.fillRect(0,0,W,H);
-      panel(W/2-300,70,600,60,'rgba(255,250,235,.95)',20); txt('🎄 예수님 탄생과 관련된 길은?',W/2,101,30,'#7a1f1f','center',false);
+      panel(W/2-300,70,600,60,'rgba(255,250,235,.95)',20); txt('🎄 예수님 탄생과 관련된 내용은?',W/2,101,30,'#7a1f1f','center',false);
       F.ch.forEach((c,i)=>{ const x=this.paths[i]; const rev=F.quiz.phase==='reveal'||F.move; const ok=i===F.quiz.q.a;
         ctx.fillStyle='#6d4c2f'; ctx.fillRect(x-6,330,12,120);
         rr(x-140,160,280,190,22); ctx.fillStyle=rev?(ok?'#c8ffd2':'#f3d6d6'):'#fff3d6'; ctx.fill(); ctx.lineWidth=rev&&ok?8:4; ctx.strokeStyle=rev&&ok?'#2e8b57':'#6d4c2f'; ctx.stroke();
@@ -119,29 +121,30 @@ const Desert={
 /* ---------- 3. 예루살렘 · 헤롯왕 병사 피하기 ---------- */
 const Herod={
   enter(){ this.el=0; this.dur=35; this.goal=1110; this.ps={}; this.phase='safe'; this.pt=rand(2.5,4); this.order=[]; this.quiz=null;
-    const js=joined(); const ys=shuffle(js.map((c,k)=>360+k*(280/Math.max(1,js.length-1)))); js.forEach((ci,k)=>this.ps[ci]={x:80+rand(0,40),y:ys[k],y0:ys[k],ph:rand(0,6),v:0,stun:0,star:0,fin:false,taps:P[ci].taps,pose:'run'});
-    this.quizAt=curLevel>=2?[rand(10,13),rand(22,25)]:[rand(12,16)]; this.qi=0; uiAll({mode:'shake',text:'폰을 흔들면 달려요!<br>병사가 보면 가만히!'}); },
+    const js=joined(); const ys=shuffle(js.map((c,k)=>360+k*(280/Math.max(1,js.length-1)))); js.forEach((ci,k)=>this.ps[ci]={x:80+rand(0,40),y:ys[k],y0:ys[k],ph:rand(0,6),v:0,stun:0,star:0,frz:0,fin:false,taps:P[ci].taps,pose:'run'});
+    this.quizAt=[4,9,14,19,24,29].map(t=>t+rand(-0.5,0.5)); this.qi=0; uiAll({mode:'shake',text:'폰을 흔들면 달려요!<br>병사가 보면 가만히!'}); },
   update(dt){
     if(this.quiz){ if(activeQuiz===this.quiz) this.quiz.update(dt); return; }
     this.el+=dt; const lv=LVF(); this.pt-=dt;
-    if(this.phase==='safe'&&this.pt<=0){ this.phase='warn'; this.pt=1.0; SFX.tick(); speak('병사가 온다!'); }
-    else if(this.phase==='warn'&&this.pt<=0){ this.phase='watch'; this.pt=rand(2,3)*lv; SFX.bell(); }
-    else if(this.phase==='watch'&&this.pt<=0){ this.phase='safe'; this.pt=rand(2.4,4.2)/lv; }
+    if(this.phase==='safe'&&this.pt<=0){ this.phase='warn'; this.pt=0.9; SFX.tick(); }
+    else if(this.phase==='warn'&&this.pt<=0){ this.phase='watch'; this.pt=rand(2.5,3.6)*lv; SFX.bell(); }
+    else if(this.phase==='watch'&&this.pt<=0){ this.phase='safe'; this.pt=rand(1.8,3.2)/lv; }
     if(this.qi<this.quizAt.length&&this.el>=this.quizAt[this.qi]&&this.phase==='safe'){ this.qi++; this.startQuiz(); return; }
     for(const ci of joined()){ const p=this.ps[ci]; if(!p||p.fin) continue;
       const taps=P[ci].taps-p.taps; p.taps=P[ci].taps; const m=shakeLevel(ci,250);
       if(p.star>0) p.star-=dt;
+      if(p.frz>0){ p.frz-=dt; p.v=0; p.pose='herod:freeze'; continue; }
       if(p.stun>0){ p.stun-=dt; p.v=0; continue; }
-      p.v+=taps*19; if(m>3) p.v+=(m-3)*12.5*dt*10; p.v*=Math.exp(-2.5*dt); p.v=Math.min(p.v,95);
+      p.v+=taps*16; if(m>3) p.v+=(m-3)*30*dt; p.v*=Math.exp(-2.5*dt); p.v=Math.min(p.v,p.star>0?75:55);
       const moving=taps>0||m>4.5;
-      if(this.phase==='watch'&&moving&&p.star<=0){ p.x=Math.max(90,p.x-70); p.v=0; p.stun=1.2; addStar(ci,0); vib(ci,250); SFX.hit(); floatText('😱 들켰다!',p.x,p.y-150,'#ff8a8a'); continue; }
+      if(this.phase==='watch'&&moving&&p.star<=0){ p.x=Math.max(90,p.x-140); p.v=0; p.stun=1.2; addStar(ci,0); vib(ci,250); SFX.hit(); floatText('😱 들켰다!',p.x,p.y-150,'#ff8a8a'); continue; }
       p.x+=p.v*dt*1.0; p.y=p.y0+Math.sin(this.el*1.4+p.ph)*16;
       p.pose=this.phase==='watch'?(moving?'herod:surprise':'herod:freeze'):(p.v>8?'run':'herod:stop');
       if(p.x>=this.goal){ p.x=this.goal; p.fin=true; this.order.push(ci); SFX.ok(); vib(ci,200); floatText(this.order.length===1?'🥇 1등 도착!':'도착!',p.x-80,p.y-150); } }
     if(joined().every(c=>this.ps[c]?.fin)||this.el>=this.dur){ const rest=joined().filter(c=>!this.order.includes(c)).sort((a,b)=>this.ps[b].x-this.ps[a].x); endGame(this,'헤롯왕 병사 피하기',[...this.order,...rest],Object.fromEntries(joined().map(c=>[c,this.ps[c].fin?'성문 도착 '+(this.order.indexOf(c)+1)+'번째':'간 거리 '+Math.round((this.ps[c].x-90)/10.2)+'%']))); }
   },
-  startQuiz(){ const q=nextQuiz(); this.quiz=makeQuiz(q,{reward:(right)=>{ right.forEach(ci=>{ if(this.ps[ci]) this.ps[ci].star=3+0.0; }); },
-    onEnd:()=>{ this.quiz=null; uiAll({mode:'shake',text:'폰을 흔들면 달려요!<br>병사가 보면 가만히!'}); for(const ci of joined()){ const p=this.ps[ci]; if(p&&p.star>0) floatText('🌟 3초 무적!',p.x,p.y-150); } }}); },
+  startQuiz(){ const q=nextQuiz(); this.quiz=makeQuiz(q,{reward:(right)=>{ for(const ci of joined()){ const p=this.ps[ci]; if(!p||p.fin) continue; if(right.includes(ci)) p.star=3; else p.frz=3; } },
+    onEnd:()=>{ this.quiz=null; uiAll({mode:'shake',text:'폰을 흔들면 달려요!<br>병사가 보면 가만히!'}); for(const ci of joined()){ const p=this.ps[ci]; if(!p) continue; if(p.star>0) floatText('🌟 3초 자유 이동!',p.x,p.y-150,'#7cff9b'); else if(p.frz>0) floatText('🧊 3초 얼음!',p.x,p.y-150,'#9fd4ff'); } }}); },
   draw(){
     const g=ctx.createLinearGradient(0,0,0,H); g.addColorStop(0,'#f2a65a'); g.addColorStop(0.5,'#f7cf8d'); g.addColorStop(1,'#e2c08a'); ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
     ctx.fillStyle='#d1b07a'; ctx.fillRect(0,90,W,140); for(let x=0;x<W;x+=60){ ctx.fillStyle='#c39f68'; ctx.fillRect(x,70,40,30); }
@@ -152,12 +155,13 @@ const Herod={
     [[1000,300],[1060,450],[1000,600]].forEach(([sx,sy])=>{ drawSoldier(sx,sy,watch); });
     for(const ci of joined().slice().sort((a,b)=>this.ps[a].y-this.ps[b].y)){ const p=this.ps[ci]; if(!p) continue;
       if(p.star>0){ ctx.save(); ctx.globalAlpha=0.5; ctx.fillStyle=`hsl(${(this.el*400)%360},90%,60%)`; ctx.beginPath(); ctx.arc(p.x,p.y-50,62,0,7); ctx.fill(); ctx.restore(); }
-      drawChar(ci,p.x,p.y,100,p.stun>0?'herod:knock':p.pose,this.el); nameTag(ci,p.x,p.y+16,15); }
+      if(p.frz>0){ ctx.fillStyle='rgba(160,220,255,.45)'; rr(p.x-45,p.y-115,90,118,16); ctx.fill(); }
+      drawChar(ci,p.x,p.y,100,p.stun>0?'herod:knock':p.pose,this.el); nameTag(ci,p.x,p.y+16,15); if(p.frz>0) emoji('🧊',p.x+40,p.y-110,30); }
     if(watch){ const s=1+Math.sin(this.el*10)*0.04; ctx.save(); ctx.translate(W/2,170); ctx.scale(s,s); txt('🧊 멈춰라! 폰을 가만히!',0,0,60,'#7fd3ff'); ctx.restore(); }
     else if(this.phase==='warn') txt('⚠️ 헤롯왕의 병사가 돌아본다!',W/2,170,50,'#ff9f43');
     else txt('📳 폰을 흔들어 달려요!',W/2,170,40,'#fff');
     scoreBar(); drawTimer(this);
-    if(this.quiz){ txt('📖 퀴즈! 맞히면 3초 무적',W/2,60,26,'#ffe66b'); drawQuiz(this.quiz,true); }
+    if(this.quiz){ txt('📖 퀴즈! 맞히면 3초 자유 이동, 틀리면 3초 얼음',W/2,60,26,'#ffe66b'); drawQuiz(this.quiz,true); }
   }
 };
 function drawSoldier(sx,sy,watch){
@@ -176,10 +180,11 @@ function genMaze(){
   const st=[[1,1]]; g[1][1]=0;
   while(st.length){ const [x,y]=st[st.length-1]; const nb=shuffle([[2,0],[-2,0],[0,2],[0,-2]]).filter(([dx,dy])=>{const nx=x+dx,ny=y+dy;return nx>0&&ny>0&&nx<MC-1&&ny<MR-1&&g[ny][nx]===1;});
     if(!nb.length){ st.pop(); continue; } const [dx,dy]=nb[0]; g[y+dy/2][x+dx/2]=0; g[y+dy][x+dx]=0; st.push([x+dx,y+dy]); }
-  for(let y=1;y<MR-1;y++) for(let x=1;x<MC-1;x++) if(g[y][x]===1){ const h=g[y][x-1]===0&&g[y][x+1]===0, v=g[y-1][x]===0&&g[y+1][x]===0; if((h||v)&&Math.random()<0.16) g[y][x]=0; }
+  for(let y=1;y<MR-1;y++) for(let x=1;x<MC-1;x++) if(g[y][x]===1){ const h=g[y][x-1]===0&&g[y][x+1]===0, v=g[y-1][x]===0&&g[y+1][x]===0; if((h||v)&&Math.random()<0.2) g[y][x]=0; }
+  for(const r of [3,7,11]){ g[r][0]=0; g[r][MC-1]=0; g[r][1]=0; g[r][MC-2]=0; }   // 양쪽 끝이 이어지는 통로
   return g;
 }
-function bfs(g,sx,sy){ const d=Array.from({length:MR},()=>Array(MC).fill(-1)); const q=[[sx,sy]]; d[sy][sx]=0; while(q.length){ const [x,y]=q.shift(); for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){ const nx=x+dx,ny=y+dy; if(g[ny]&&g[ny][nx]===0&&d[ny][nx]<0){ d[ny][nx]=d[y][x]+1; q.push([nx,ny]); } } } return d; }
+function bfs(g,sx,sy){ const d=Array.from({length:MR},()=>Array(MC).fill(-1)); const q=[[sx,sy]]; d[sy][sx]=0; while(q.length){ const [x,y]=q.shift(); for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){ const nx=(x+dx+MC)%MC,ny=y+dy; if(g[ny]&&g[ny][nx]===0&&d[ny][nx]<0){ d[ny][nx]=d[y][x]+1; q.push([nx,ny]); } } } return d; }
 const DIRS={U:[0,-1],D:[0,1],L:[-1,0],R:[1,0]};
 const Maze={
   enter(){ this.el=0; this.dur=60; this.g=genMaze(); const g=this.g; this.target=S.mazeTarget; this.winner=null; this.quiz=null; this.endT=-1;
@@ -202,13 +207,13 @@ const Maze={
     const pw=[]; let pc=this.open.filter(([x,y])=>dists.every(d=>d[y][x]>=5)); while(pw.length<4&&pc.length){ let best=null,bd=-1; for(const c of pc){ const md=pw.length?Math.min(...pw.map(h=>Math.abs(h[0]-c[0])+Math.abs(h[1]-c[1]))):Math.random()*99; if(md>bd){bd=md;best=c;} } pw.push(best); pc.splice(pc.indexOf(best),1); }
     this.powers=pw.map(([x,y],i)=>({x,y,em:i%2?'📖':'🌟',t:0}));
     this.sold=[[15,7,'chase'],[8,7,'patrol'],[22,7,'patrol']].map(([x,y,m])=>{ while(g[y][x]!==0){ x++; } return {x,y,px:x,py:y,dir:null,m,speed:5*sf}; });
-    this.quizAt=[15,35]; this.qi=0; setupDouble(this); uiAll({mode:'swipe',text:'가고 싶은 쪽으로 화면을 밀어요'}); },
+    this.quizAt=[7,15,23,31,39,47]; this.qi=0; setupDouble(this); uiAll({mode:'swipe',text:'가고 싶은 쪽으로 화면을 밀어요'}); },
   onBtn(ci,b){ const p=this.ps[ci]; if(p&&DIRS[b]) p.want=b; },
-  canGo(x,y,d){ const [dx,dy]=DIRS[d]; return this.g[y+dy]&&this.g[y+dy][x+dx]===0; },
+  canGo(x,y,d){ const [dx,dy]=DIRS[d]; const nx=(x+dx+MC)%MC; return this.g[y+dy]&&this.g[y+dy][nx]===0; },
   stepActor(a,speed,dt,choose){
     if(a.px===a.x&&a.py===a.y){ const d=choose(a); a.dir=d; if(d){ const [dx,dy]=DIRS[d]; a.tx=a.x+dx; a.ty=a.y+dy; } }
     if(a.dir&&a.tx!=null){ const [dx,dy]=DIRS[a.dir]; let mv=speed*dt; const rem=Math.abs(a.tx-a.px)+Math.abs(a.ty-a.py);
-      if(mv>=rem){ a.px=a.tx; a.py=a.ty; a.x=a.tx; a.y=a.ty; a.tx=null; return true; } a.px+=dx*mv; a.py+=dy*mv; }
+      if(mv>=rem){ a.px=a.tx; a.py=a.ty; a.x=a.tx; a.y=a.ty; a.tx=null; if(a.x<0){a.x+=MC;a.px+=MC;} if(a.x>=MC){a.x-=MC;a.px-=MC;} return true; } a.px+=dx*mv; a.py+=dy*mv; }
     return false; },
   update(dt){
     if(this.quiz){ if(activeQuiz===this.quiz) this.quiz.update(dt); return; }
@@ -228,22 +233,22 @@ const Maze={
   },
   soldierDir(s){ const opts=Object.keys(DIRS).filter(d=>this.canGo(s.x,s.y,d)); const back={U:'D',D:'U',L:'R',R:'L'}[s.dir];
     if(this.fright>0){ let best=null,bv=-1; for(const o of opts){ const [dx,dy]=DIRS[o]; const nx=s.x+dx,ny=s.y+dy; const v=Math.min(...joined().map(c=>this.ps[c]?Math.abs(this.ps[c].x-nx)+Math.abs(this.ps[c].y-ny):99)); if(v>bv){bv=v;best=o;} } return best; }
-    if(s.m==='chase'){ const lead=joined().filter(c=>this.ps[c]).sort((a,b)=>this.ps[b].frags-this.ps[a].frags)[0]; if(lead!=null){ const p=this.ps[lead]; const d=bfs(this.g,p.x,p.y); let best=null,bv=1e9; for(const o of opts){ const [dx,dy]=DIRS[o]; const v=d[s.y+dy][s.x+dx]; if(v>=0&&v<bv){bv=v;best=o;} } if(best&&Math.random()<0.6) return best; } }
+    if(s.m==='chase'&&(this.el%8)<2){ const lead=joined().filter(c=>this.ps[c]).sort((a,b)=>this.ps[b].frags-this.ps[a].frags)[0]; if(lead!=null){ const p=this.ps[lead]; const d=bfs(this.g,p.x,p.y); let best=null,bv=1e9; for(const o of opts){ const [dx,dy]=DIRS[o]; const v=d[s.y+dy][(s.x+dx+MC)%MC]; if(v>=0&&v<bv){bv=v;best=o;} } if(best&&Math.random()<0.6) return best; } }
     const f=opts.filter(o=>o!==back); return pick(f.length?f:opts)||null; },
   onTile(ci,p){
     const k=p.x+','+p.y;
     if(this.frags.has(k)){ this.frags.delete(k); const d=addStar(ci,1,MOX+p.x*TS+TS/2,MOY+p.y*TS-20); p.frags+=d; if(p.frags>=this.target&&p.frags-d<this.target){ floatText('🏮 문을 열 수 있어요!',MOX+p.x*TS,MOY+p.y*TS-50,'#7cff9b'); vib(ci,300); } }
-    const pw=this.powers.find(q=>q.x===p.x&&q.y===p.y&&q.t<=0); if(pw){ pw.t=15; this.fright=6; SFX.fanfare(); speak('병사들이 도망가요!'); floatText(pw.em+' 병사들이 도망가요!',MOX+p.x*TS,MOY+p.y*TS-50,'#7cff9b'); }
+    const pw=this.powers.find(q=>q.x===p.x&&q.y===p.y&&q.t<=0); if(pw){ pw.t=15; this.fright=6; SFX.fanfare(); floatText(pw.em+' 병사들이 도망가요!',MOX+p.x*TS,MOY+p.y*TS-50,'#7cff9b'); }
     const hi=this.houses.findIndex(h=>h.x===p.x&&h.y===p.y);
     if(hi>=0&&!this.winner&&p.frags>=this.target&&!this.houses[hi].x2&&p.lastHouse!==hi){ p.lastHouse=hi;
-      if(hi===this.real){ this.winner=ci; this.endT=0; SFX.fanfare(); speak(CHARS[ci].name+'님이 진짜 마굿간을 찾았어요!'); uiAll({mode:'wait',text:'⭐ '+CHARS[ci].name+'님이 마굿간을 찾았어요!'}); }
+      if(hi===this.real){ this.winner=ci; this.endT=0; SFX.fanfare(); uiAll({mode:'wait',text:'⭐ '+CHARS[ci].name+'님이 마굿간을 찾았어요!'}); }
       else { this.houses[hi].x2=true; p.stun=3; SFX.bad(); vib(ci,300); floatText('🙅 방이 없어요!',MOX+p.x*TS,MOY+p.y*TS-40,'#ff8a8a'); } }
     if(hi<0) p.lastHouse=null;
   },
   caught(ci,p){ const drop=Math.min(2,p.frags); p.frags-=drop; addStar(ci,-drop,MOX+p.x*TS,MOY+p.y*TS-30);
     const near=[[1,0],[-1,0],[0,1],[0,-1],[2,0],[0,2],[-2,0],[0,-2]].map(([dx,dy])=>[p.x+dx,p.y+dy]).filter(([x,y])=>this.g[y]&&this.g[y][x]===0&&!this.hset.has(x+','+y));
     for(let i=0;i<drop&&i<near.length;i++) this.frags.add(near[i][0]+','+near[i][1]);
-    SFX.hit(); floatText('💂 잡혔다!',MOX+p.x*TS,MOY+p.y*TS-50,'#ff8a8a'); Object.assign(p,{x:p.sx,y:p.sy,px:p.sx,py:p.sy,dir:null,tx:null,want:null,inv:2,stun:0.5}); },
+    SFX.hit(); floatText('💂 잡혔다!',MOX+p.x*TS,MOY+p.y*TS-50,'#ff8a8a'); Object.assign(p,{x:p.sx,y:p.sy,px:p.sx,py:p.sy,dir:null,tx:null,want:null,inv:3,stun:0}); },
   startQuiz(){ const q=nextQuiz(); this.quiz=makeQuiz(q,{reward:(right)=>{ right.forEach(ci=>{ const p=this.ps[ci]; if(!p) return; p.frags+=addStar(ci,2,null,null,true); p.hint=2.5; }); },
     onEnd:()=>{ this.quiz=null; uiAll({mode:'swipe',text:'가고 싶은 쪽으로 화면을 밀어요'}); }}); },
   finish(){ const rest=joined().filter(c=>c!==this.winner).sort((a,b)=>(this.ps[b]?.frags||0)-(this.ps[a]?.frags||0)); const order=this.winner!=null?[this.winner,...rest]:rest;
@@ -251,6 +256,7 @@ const Maze={
   draw(){
     ctx.fillStyle='#2a1f3d'; ctx.fillRect(0,0,W,H); bigStar(W-120,70,16,0.6);
     ctx.fillStyle='#d9bd8c'; ctx.fillRect(MOX,MOY,MC*TS,MR*TS);
+    for(const r of [3,7,11]){ txt('⇆',MOX-26,MOY+r*TS+TS/2,26,'#ffe66b'); txt('⇆',MOX+MC*TS+26,MOY+r*TS+TS/2,26,'#ffe66b'); }
     const g=this.g; for(let y=0;y<MR;y++) for(let x=0;x<MC;x++) if(g[y][x]===1){ rr(MOX+x*TS+1,MOY+y*TS+1,TS-2,TS-2,7); ctx.fillStyle='#8a6a4a'; ctx.fill(); ctx.fillStyle='#a1805c'; ctx.fillRect(MOX+x*TS+5,MOY+y*TS+5,TS-12,6); }
     ctx.fillStyle='#fff3a0'; for(const k of this.frags){ const [x,y]=k.split(',').map(Number); const cx=MOX+x*TS+TS/2, cy=MOY+y*TS+TS/2; ctx.beginPath(); for(let i=0;i<8;i++){ const r=i%2?3:8; const a=i*Math.PI/4; ctx.lineTo(cx+Math.cos(a)*r,cy+Math.sin(a)*r);} ctx.fill(); }
     this.houses.forEach((h,i)=>{ const cx=MOX+h.x*TS+TS/2, cy=MOY+h.y*TS+TS/2; emoji('🏠',cx,cy-2,34); if(h.x2) emoji('❌',cx,cy,30); if(this.winner!=null&&i===this.real){ emoji('👶',cx,cy-30,34); bigStar(cx,cy-60,14); } });
@@ -296,7 +302,7 @@ function drawPicto(x,y,s,key,amt,t,color='#fff'){
   const T=POSES[key]||P0, e=clamp(amt,0,1), L=(a,b)=>a+(b-a)*e;
   const arm=side=>T[side].map((p,i)=>[L(P0[side][i][0],p[0]),L(P0[side][i][1],p[1])]);
   ctx.save(); ctx.translate(x,y); ctx.scale(s,s); ctx.rotate(L(0,T.lean));
-  ctx.shadowColor=color; ctx.shadowBlur=30; ctx.strokeStyle=color; ctx.fillStyle=color; ctx.lineCap='round'; ctx.lineJoin='round'; ctx.lineWidth=22;
+  ctx.shadowColor=color==='#1a1030'?'rgba(255,255,255,.95)':color; ctx.shadowBlur=26; ctx.strokeStyle=color; ctx.fillStyle=color; ctx.lineCap='round'; ctx.lineJoin='round'; ctx.lineWidth=22;
   const k=L(0,T.knee);
   ctx.beginPath(); ctx.moveTo(-14,-48); ctx.lineTo(-24-k,-20+k*0.5); ctx.lineTo(-26,0); ctx.moveTo(14,-48); ctx.lineTo(24+k,-20+k*0.5); ctx.lineTo(26,0); ctx.stroke();
   ctx.beginPath(); ctx.moveTo(0,-122); ctx.lineTo(0,-50); ctx.lineWidth=34; ctx.stroke(); ctx.lineWidth=20;
@@ -308,19 +314,20 @@ function drawPicto(x,y,s,key,amt,t,color='#fff'){
 }
 const Dance={
   enter(){ this.el=0; this.song=pick(SONGS); this.rate=S.songSpeed==='auto'?this.song.speed:+S.songSpeed;
-    this.audio=new Audio(this.song.file); this.audio.playbackRate=this.rate; this.audio.preservesPitch=true; this.audio.volume=0.45*S.volume; this.audio.play().catch(()=>{});
+    stopBgm(); this.audio=new Audio(this.song.file); this.audio.playbackRate=this.rate; this.audio.preservesPitch=true; this.audio._base=0.45*S.volume; this.audio.volume=this.audio._base; duckers=[this.audio]; this.audio.play().catch(()=>{}); this.reveal=null;
     this.ended=false; this.audio.onended=()=>{ this.ended=true; };
     this.beat=60/this.song.bpm; this.pts={}; this.fb={}; this.kbT={}; joined().forEach(c=>{this.pts[c]=0;this.kbT[c]=[];});
     const easy=['up','down','left','right'], all=['up','down','left','right','shake','still'];
-    this.cues=[]; this.quizzes=[]; const total=118; let last=null; const tq=[total*0.38,total*0.72];
-    for(let b=8;b*this.beat+this.song.offset<total-2;b+=4){ const t=b*this.beat+this.song.offset;
+    this.cues=[]; this.quizzes=[]; const total=118; let last=null; const tq=[1,2,3,4,5,6].map(k=>total*k/7);
+    const step=this.beat<0.5?4:2;
+    for(let b=8;b*this.beat+this.song.offset<total-2;b+=step){ const t=b*this.beat+this.song.offset;
       if(tq.length&&t>=tq[0]){ this.quizzes.push({t,end:t+8*this.beat,q:nextQuiz(x=>x.ox),ans:{},done:false,shown:false}); tq.shift(); b+=8; continue; }
       const pool=t<total*0.2?easy:all; let m; do{ m=pick(pool); }while(m===last); last=m; this.cues.push({t,key:m,done:false,sent:false}); }
     if(this.cues.length) this.cues[this.cues.length-1].key='still';
-    setupDouble(this); this.dur=total/this.rate; uiAll({mode:'dance'}); },
+    this.step2=step; setupDouble(this); this.dur=total/this.rate; uiAll({mode:'dance'}); },
   mv(k){ return MOVES.find(m=>m.key===k); },
   pauseAudio(p){ if(this.audio){ if(p) this.audio.pause(); else this.audio.play().catch(()=>{}); } },
-  stop(){ if(this.audio){ this.audio.pause(); this.audio=null; } },
+  stop(){ if(this.audio){ this.audio.pause(); this.audio=null; } duckers=[]; },
   onBtn(ci,b){ if(P[ci].kb) this.kbT[ci].push({t:performance.now(),b}); const dq=this.curQuiz; if(dq&&dq.ans[ci]==null&&P[ci].kb&&(b==='L'||b==='R')) this.answerDQ(ci,b==='L'?0:1); },
   onAns(ci,i){ if(this.curQuiz&&this.curQuiz.ans[ci]==null) this.answerDQ(ci,i); },
   answerDQ(ci,i){ const dq=this.curQuiz; dq.ans[ci]=i; SFX.tick(); ui(ci,{mode:'dance',quiz:{q:dq.q.q,ox:true,picked:i}}); },
@@ -333,18 +340,20 @@ const Dance={
     for(const c of this.cues){
       if(!c.sent&&at>=c.t-this.beat*2){ c.sent=true; const m=this.mv(c.key); for(const ci of joined()) send(ci,{t:'cue',arrow:m.arrow,name:m.name}); }
       if(!c.done&&at>=c.t+0.75*this.rate){ c.done=true; const tc=toPerf(c.t);
-        for(const ci of joined()){ const hit=P[ci].kb?this.kbHit(ci,c.key,tc):detectMove(c.key,P[ci].mot,tc-700,tc+700);
-          let pts=0,label='놓쳤어요'; if(hit!=null){ if(Math.abs(hit-tc)<=350){pts=2;label='딱 맞음!';} else {pts=1;label='좋아요!';} }
+        for(const ci of joined()){ const win=Math.min(700,this.beat*this.step2*500); const hit=P[ci].kb?this.kbHit(ci,c.key,tc):detectMove(c.key,P[ci].mot,tc-win,tc+win);
+          let pts=0,label='놓쳤어요'; if(hit!=null){ if(Math.abs(hit-tc)<=300){pts=2;label='딱 맞음!';} else {pts=1;label='좋아요!';} }
           if(pts) this.pts[ci]+=addStar(ci,pts); this.fb[ci]={label,t:1.2,pts}; } } }
     this.curQuiz=null;
     for(const q of this.quizzes){ if(at>=q.t&&at<q.end){ this.curQuiz=q; if(!q.shown){ q.shown=true; speak(q.q.q); uiAll(ci=>({mode:'dance',quiz:{q:q.q.q,ox:true,picked:null}})); } }
       if(this.curQuiz===q&&at>q.t+1.5) for(const ci of joined()) if(q.ans[ci]==null&&!P[ci].kb){ const sm=P[ci].mot; if(detectMove('shake',sm,now-1200,now)!=null) this.answerDQ(ci,1); else if(detectMove('still',sm,now-1600,now)!=null) this.answerDQ(ci,0); }
-      if(!q.done&&at>=q.end){ q.done=true; const right=joined().filter(c=>q.ans[c]===q.q.a); right.forEach(c=>{ this.pts[c]+=addStar(c,3,null,null,true); this.fb[c]={label:'⭕ 정답 +3',t:1.6,pts:3}; }); right.length?SFX.ok():SFX.bad(); uiAll({mode:'dance'}); } }
+      if(!q.done&&at>=q.end){ q.done=true; const right=joined().filter(c=>q.ans[c]===q.q.a); right.forEach(c=>{ this.pts[c]+=addStar(c,3,null,null,true); }); right.length?SFX.ok():SFX.bad(); padResult(joined(),right); this.reveal={t:3,right,q}; uiAll({mode:'dance'}); } }
+    if(this.reveal){ this.reveal.t-=dt; if(this.reveal.t<=0) this.reveal=null; }
     for(const ci in this.fb) this.fb[ci].t-=dt;
     if(this.ended||at>=118){ this.stop(); endGame(this,'예수님 앞 공연',rankBy(this.pts),Object.fromEntries(joined().map(c=>[c,'공연 점수 '+this.pts[c]]))); }
   },
   draw(){
     drawStable(this.el,1); ctx.fillStyle='rgba(10,10,30,.45)'; ctx.fillRect(0,0,W,H);
+    const sp=ctx.createRadialGradient(W/2,470,30,W/2,470,330); sp.addColorStop(0,'rgba(255,245,215,.95)'); sp.addColorStop(0.7,'rgba(255,230,170,.55)'); sp.addColorStop(1,'rgba(255,230,170,0)'); ctx.fillStyle=sp; ctx.beginPath(); ctx.ellipse(W/2,470,420,300,0,0,7); ctx.fill();
     const at=this.el, ahead=this.beat*8;
     // 다가오는 동작 줄
     panel(30,62,W-60,118,'rgba(0,0,0,.55)',24); const jx=130;
@@ -354,13 +363,13 @@ const Dance={
     // 가운데 춤 선생님
     let cur=this.cues.find(c=>c.t>=at-0.4); const q=this.curQuiz;
     if(q){ panel(140,200,W-280,140,'rgba(255,250,235,.97)',22); wrap(q.q.q,W-340,30).slice(0,2).forEach((l,i)=>txt(l,W/2,240+i*36,30,'#3a1010','center',false)); txt('📖 '+q.q.ref+'   ·   맞으면 💗 하트 멈춤 / 틀리면 〰 흔들기',W/2,312,20,'#8a5a2a','center',false);
-      drawPicto(W/2-200,600,1.1,'still',1,at,'#ff9ec7'); txt('O',W/2-200,390,60,'#2a6ad8'); drawPicto(W/2+200,600,1.1,'shake',1,at,'#9fd4ff'); txt('X',W/2+200,390,60,'#d8322a'); }
+      drawPicto(W/2-200,640,1.2,'still',1,at,'#1a1030'); txt('O',W/2-200,390,60,'#2a6ad8'); drawPicto(W/2+200,640,1.2,'shake',1,at,'#1a1030'); txt('X',W/2+200,390,60,'#d8322a'); }
     else if(cur){ const d=cur.t-at; const amt=1; const m=this.mv(cur.key);
-      drawPicto(W/2,610,1.55,cur.key,amt,at,'#ffffff'); txt(m.arrow,W/2-260,380,110,'#ffe66b'); txt(m.name,W/2+260,360,56,'#ffe66b'); txt(m.how,W/2+260,425,26,'#fff'); }
-    // 아래 캐릭터들
-    const js=joined(); js.forEach((ci,k)=>{ const x=70+k*90; const ph=((at-this.song.offset)/this.beat)%1; const bounce=Math.abs(Math.sin(ph*Math.PI))*-10;
-      const has=CHARS[ci].sprites&&IMG['s'+ci+'_dance']; drawChar(ci,x,H-8+bounce,100,has&&cur?'dance:'+cur.key:(Math.floor(at/this.beat)%2?'common:win':'common:wave'),at); nameTag(ci,x,H-14,13);
-      const f=this.fb[ci]; if(f&&f.t>0){ ctx.globalAlpha=clamp(f.t,0,1); txt(f.label,x,H-130,20,f.pts>=2?'#7cff9b':f.pts?'#ffe66b':'#ff8a8a'); ctx.globalAlpha=1; } });
+      drawPicto(W/2,650,1.7,cur.key,amt,at,'#1a1030'); txt(m.arrow,W/2-260,380,110,'#ffe66b'); txt(m.name,W/2+260,360,56,'#ffe66b'); txt(m.how,W/2+260,425,26,'#fff'); }
+    const js=joined();
+    if(this.reveal){ ctx.fillStyle='rgba(10,10,30,.9)'; ctx.fillRect(0,0,W,H); txt('정답은 '+(this.reveal.q.q.a===0?'O':'X')+'!',W/2,200,56,'#ffe66b');
+      js.forEach((ci,k)=>{ const x=W/2+(k-(js.length-1)/2)*220; const ok=this.reveal.right.includes(ci); drawChar(ci,x,640,170,ok?'common:win':'common:lose',at); nameTag(ci,x,656,18); txt(ok?'⭕':'❌',x,360,120,ok?'#2a6ad8':'#d8322a'); }); }
+    else js.forEach((ci,k)=>{ const f=this.fb[ci]; if(f&&f.t>0){ ctx.globalAlpha=clamp(f.t,0,1); txt(CHARS[ci].name+' '+f.label,140,260+k*40,24,f.pts>=2?'#7cff9b':f.pts?'#ffe66b':'#ff8a8a','left'); ctx.globalAlpha=1; } });
     js.forEach((ci,k)=>txt(CHARS[ci].name+' '+this.pts[ci],W-140,230+k*34,22,CHARS[ci].color,'left'));
     txt('🎵 '+this.song.title+(this.rate!==1?' ×'+this.rate:''),W/2,40,22,'#fff'); scoreBar(); drawDouble();
   }

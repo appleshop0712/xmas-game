@@ -6,7 +6,8 @@
 <title>게임패드 · 아기 예수님께 선물 배달</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
-html,body{margin:0;height:100%;background:#0b1a45;color:#fff;font-family:"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;overflow:hidden;touch-action:none}
+html,body{margin:0;height:100%;background:#0b1a45;color:#fff;font-family:"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;overflow:hidden;touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+#pad{touch-action:none}
 #top{display:flex;align-items:center;gap:10px;padding:10px 14px;background:rgba(0,0,0,.35)}
 #top img{width:44px;height:44px;object-fit:contain}
 #top img:not([src]){visibility:hidden}
@@ -43,11 +44,16 @@ button:active,button.on{transform:translateY(4px);box-shadow:0 2px 0 rgba(0,0,0,
 <div id="main"><div class="msg">준비 중…</div></div>
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="js/common.js?v=23"></script>
+<script src="js/common.js?v=25"></script>
 <script>
 const room=(new URLSearchParams(location.search).get('r')||'').toUpperCase();
 const main=document.getElementById('main');
 let lastCue=null;
+let AC=null; function ac(){ try{ AC=AC||new (window.AudioContext||window.webkitAudioContext)(); if(AC.state==='suspended') AC.resume(); }catch(e){} return AC; }
+addEventListener('touchstart',ac,{passive:true}); addEventListener('mousedown',ac);
+function note(f,t0,d,type='sine',v=0.35){ const a=ac(); if(!a) return; const o=a.createOscillator(),g=a.createGain(); o.type=type; o.frequency.value=f; g.gain.setValueAtTime(v,a.currentTime+t0); g.gain.exponentialRampToValueAtTime(0.001,a.currentTime+t0+d); o.connect(g).connect(a.destination); o.start(a.currentTime+t0); o.stop(a.currentTime+t0+d+0.05); }
+function dingdong(){ note(1047,0,0.35,'triangle'); note(1319,0.18,0.35,'triangle'); note(1568,0.36,0.6,'triangle'); }
+function ddaeng(){ note(196,0,0.7,'square',0.2); note(185,0,0.7,'sawtooth',0.12); }
 let conn=null, myChar=null, ui=null, motionOn=false, lastMotion=0, motBuf=[];
 let pid=localStorage.getItem('xmas_pid'); if(!pid){pid=Math.random().toString(36).slice(2,10);localStorage.setItem('xmas_pid',pid);}
 const savedChar=localStorage.getItem('xmas_char_'+room);
@@ -89,6 +95,7 @@ function onData(m){
   if(m.t==='ui'){ ui=m; render(); }
   if(m.t==='stars'){ document.getElementById('stars').textContent='⭐ '+m.v; }
   if(m.t==='vib'){ vib(m.ms||80); }
+  if(m.t==='sfx'){ m.ok?dingdong():ddaeng(); }
   if(m.t==='cue'){ lastCue=m; const c=document.getElementById('cue'), n=document.getElementById('cueName'); if(c){ c.textContent=m.arrow; n.textContent=m.name; } }
 }
 

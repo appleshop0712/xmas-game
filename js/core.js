@@ -10,6 +10,7 @@ const pick=a=>a[Math.floor(Math.random()*a.length)];
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 let S=Object.assign({},DEFAULT_SETTINGS,JSON.parse(localStorage.getItem('xmas_settings')||'{}'));
+if(S.qv!==25){ S.quizPerBreak=Math.max(S.quizPerBreak,6); S.qv=25; }
 function saveS(){ localStorage.setItem('xmas_settings',JSON.stringify(S)); }
 
 function rr(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
@@ -93,7 +94,11 @@ function toggleBgm(){ S.bgm=S.bgm===false; saveS(); if(!S.bgm) bgm.pause(); else
 let koVoice=null;
 function loadVoice(){ const v=speechSynthesis.getVoices().filter(x=>x.lang&&x.lang.toLowerCase().startsWith('ko')); const pr=[/sunhi.*natural|sunhi.*online/i,/natural|online/i,/google/i,/yuna|sora|heami/i]; koVoice=null; for(const r of pr){ koVoice=v.find(x=>r.test(x.name)); if(koVoice) break; } koVoice=koVoice||v[0]||null; }
 if('speechSynthesis' in window){ loadVoice(); speechSynthesis.onvoiceschanged=loadVoice; }
-function speak(t){ try{ speechSynthesis.cancel(); t=String(t).replace(/[^\p{L}\p{N}\s.,!?~()]/gu,' '); const u=new SpeechSynthesisUtterance(t); u.lang='ko-KR'; if(koVoice) u.voice=koVoice; u.rate=1.08; u.pitch=1.2; u.volume=S.volume; speechSynthesis.speak(u);}catch(e){} }
+let duckers=[];
+function duck(on){ const f=on?0.25:1; if(!bgm.paused) bgm.volume=(S.bgm===false?0:0.18*S.volume)*f; for(const a of duckers) if(a&&a._base!=null) a.volume=a._base*f; }
+function speak(t,opt={}){ try{ speechSynthesis.cancel(); t=String(t).replace(/[^\p{L}\p{N}\s.,!?~()]/gu,' '); const u=new SpeechSynthesisUtterance(t); u.lang='ko-KR';
+  let v=koVoice; if(opt.male){ const m=speechSynthesis.getVoices().filter(x=>x.lang&&x.lang.toLowerCase().startsWith('ko')).find(x=>/injoon|male|남/i.test(x.name)); if(m) v=m; u.pitch=m?1:0.55; } else u.pitch=1.2;
+  if(v) u.voice=v; u.rate=opt.rate||1.25; u.volume=S.volume; u.onstart=()=>duck(true); u.onend=()=>duck(false); u.onerror=()=>duck(false); speechSynthesis.speak(u);}catch(e){} }
 
 /* ===================== 플레이어 / 연결 ===================== */
 const P={};                 // ci -> {ci,pid,conn,kb,stars,input,mot,taps,connected}
@@ -237,6 +242,7 @@ function rankBy(scores){ // scores: ci->value (클수록 좋음) → 순위 배�
 
 /* ===================== 퀴즈 엔진 (모두 동시에 고르고 한꺼번에 공개) ===================== */
 let activeQuiz=null;
+function padResult(who,right){ for(const ci of who){ const ok=right.includes(ci); send(ci,{t:'sfx',ok}); vib(ci,ok?120:300); } }
 function makeQuiz(q,opts={}){
   const kind=opts.kind||(q.ox?'ox':'choice');
   const o={ q, kind, t:0, time:opts.time||S.quizTime, phase:'ask', ans:{}, order:[], reveal:0, onEnd:opts.onEnd, reward:opts.reward,
@@ -245,7 +251,7 @@ function makeQuiz(q,opts={}){
     doReveal(){ if(this.phase!=='ask') return; this.phase='reveal'; this.reveal=0; const right=this.who.filter(c=>this.ans[c]===this.q.a);
       if(right.length) SFX.ok(); else SFX.bad();
       if(this.reward) this.reward(right,this.order.filter(c=>right.includes(c)));
-      uiAll(c=>({mode:'wait',text:(this.ans[c]===this.q.a?'⭕ 정답!':'❌ 아쉬워요')+'<br><small>'+(this.q.ref||'')+'</small>'})); },
+      uiAll(c=>({mode:'wait',text:(this.ans[c]===this.q.a?'⭕ 정답!':'❌ 아쉬워요')+'<br><small>'+(this.q.ref||'')+'</small>'})); padResult(this.who,right); },
     update(dt){ if(this.phase==='ask'){ this.t+=dt; if(this.t>=this.time) this.doReveal(); } else { this.reveal+=dt; if(this.reveal>(opts.revealTime||5)){ if(activeQuiz===this) activeQuiz=null; this.onEnd&&this.onEnd(); } } },
   };
   function padUI(ci){ ui(ci,{mode:'quiz',q:q.q,ox:kind==='ox',opts:o.choices,picked:o.ans[ci]}); }
@@ -283,7 +289,7 @@ let lastGameAt=0;
 
 // ---------- 로비 ----------
 let qrImg=null;
-const VER='23';
+const VER='25';
 function padBase(){ return location.href.split('?')[0].split('#')[0].replace(/[^/]*$/,'')+'pad.html'; }
 function padURL(){ return padBase()+'?r='+room+'&v='+VER; }
 function makeQR(){ try{ const q=qrcode(0,'M'); q.addData(padURL()); q.make(); const im=new Image(); im.src=q.createDataURL(8,2); qrImg=im; }catch(e){} }
@@ -317,9 +323,9 @@ const Lobby={
 // ---------- 하늘의 말씀 ----------
 const Intro={
   enter(){ this.t=0; this.i=-1; this.lt=0; uiAll({mode:'wait',text:'☁️ 하늘을 봐요!'}); SFX.bell(); },
-  update(dt){ this.t+=dt; this.lt+=dt; if(this.i===-1&&this.t>1.4){ this.i=0; this.lt=0; speak(GOD_LINES[0]); }
+  update(dt){ this.t+=dt; this.lt+=dt; if(this.i===-1&&this.t>1.4){ this.i=0; this.lt=0; speak(GOD_LINES[0],{rate:1}); }
     if(this.i>=0&&this.i<GOD_LINES.length&&this.lt>3.2) this.next(); if(this.i===GOD_LINES.length&&this.lt>2.8) this.done(); },
-  next(){ if(this.i<0) return; this.i++; this.lt=0; if(this.i<GOD_LINES.length){ speak(GOD_LINES[this.i]); SFX.bell(); } else if(this.i===GOD_LINES.length){ speak(MANDU_GO); SFX.join(); } else this.done(); },
+  next(){ if(this.i<0) return; this.i++; this.lt=0; if(this.i<GOD_LINES.length){ speak(GOD_LINES[this.i],{rate:1}); SFX.bell(); } else if(this.i===GOD_LINES.length){ speak(MANDU_GO,{male:true,rate:1.05}); SFX.join(); } else this.done(); },
   done(){ go(MapScene,true); },
   key(k){ if(k==='Enter'||k==='Space') this.next(); },
   click(){ this.next(); },
@@ -345,15 +351,15 @@ const Intro={
 const MapScene={
   enter(fromIntro){ this.t=0; this.walk=null; this.auto=-1; activeQuiz=null; doubleOn=false; refreshLobby();
     uiAll(ci=>({mode:'wait',text:'🗺 지도를 봐요!'})); for(const c of pending) lobbyUI(c);
-    playBgm(irand(0,SONGS.length-1),0.15);
+    if(bgm.paused) playBgm(irand(0,SONGS.length-1));
     if(S.mapMode==='journey'){ if(journey<STOPS.length-1){ this.walk={from:journey,to:journey+1,t:0}; } else this.auto=-1; }
-    this.btns=[]; if(S.mapMode==='journey') this.btns.push({x:W/2-170,y:640,w:340,h:60,label:journey>=STOPS.length-1?'🎁 엔딩 보기 (Enter)':'▶ 다음으로 (Enter)',fn:()=>this.next()});
+    this.btns=[{x:20,y:H-70,w:230,h:54,size:20,label:'🏠 처음 화면으로',fn:()=>go(Lobby)}]; if(S.mapMode==='journey') this.btns.push({x:W/2-170,y:640,w:340,h:60,label:journey>=STOPS.length-1?'🎁 엔딩 보기 (Enter)':'▶ 다음으로 (Enter)',fn:()=>this.next()});
   },
-  next(){ if(this.walk&&this.walk.t<1) { this.walk.t=1; return; } if(journey>=STOPS.length-1){ stopBgm(); go(Ending); return; } if(this.walk){ journey=this.walk.to; this.walk=null; } stopBgm(); go(GameIntro,STOPS[journey].id); },
+  next(){ if(this.walk&&this.walk.t<1) { this.walk.t=1; return; } if(journey>=STOPS.length-1){ stopBgm(); go(Ending); return; } if(this.walk){ journey=this.walk.to; this.walk=null; } go(GameIntro,STOPS[journey].id); },
   update(dt){ this.t+=dt; if(this.walk&&this.walk.t<1){ this.walk.t=Math.min(1,this.walk.t+dt/2.4); if(Math.floor(this.t*4)!==Math.floor((this.t-dt)*4)) SFX.step(); if(this.walk.t>=1){ this.auto=4; } }
     if(this.auto>0){ this.auto-=dt; if(this.auto<=0) this.next(); } },
-  key(k){ if(k==='Enter'||k==='Space') this.next(); if(S.mapMode==='free'){ const n=['Digit1','Digit2','Digit3','Digit4','Digit5'].indexOf(k); if(n>=0){ journey=n+1; stopBgm(); go(GameIntro,STOPS[n+1].id);} if(k==='KeyE'){ stopBgm(); go(Ending);} } },
-  click(x,y){ if(S.mapMode==='free') STOPS.forEach((s,i)=>{ if(i>0&&Math.hypot(x-s.x,y-s.y)<50){ journey=i; stopBgm(); go(GameIntro,s.id);} }); },
+  key(k){ if(k==='Enter'||k==='Space') this.next(); if(S.mapMode==='free'){ const n=['Digit1','Digit2','Digit3','Digit4','Digit5'].indexOf(k); if(n>=0){ journey=n+1; go(GameIntro,STOPS[n+1].id);} if(k==='KeyE'){ stopBgm(); go(Ending);} } },
+  click(x,y){ if(S.mapMode==='free') STOPS.forEach((s,i)=>{ if(i>0&&Math.hypot(x-s.x,y-s.y)<50){ journey=i; go(GameIntro,s.id);} }); },
   draw(){
     drawMapBg(this.t);
     // 길
@@ -390,26 +396,26 @@ const GAME_INFO={
 };
 let curLevel=2;
 const GameIntro={
-  enter(id){ this.id=id; this.t=0; this.info=GAME_INFO[id]; this.phase='show'; this.picker=null; SFX.bell(); speak(this.info.title+'. '+this.info.how.join('. '));
+  enter(id){ this.id=id; this.t=0; this.info=GAME_INFO[id]; this.phase='show'; this.picker=null; SFX.bell(); if(bgm.paused) playBgm(irand(0,SONGS.length-1));
     curLevel=S.levelMode==='random'?irand(0,4):S.level;
     if(S.levelMode==='pick'&&joined().length){ this.phase='pick'; this.picker=pick(joined()); this.pt=5; ui(this.picker,{mode:'level'}); uiAll(ci=>ci===this.picker?{mode:'level'}:{mode:'wait',text:CHARS[this.picker].name+'님이 난이도를 고르는 중…'}); }
     else uiAll({mode:'wait',text:this.info.title+'<br>곧 시작해요!'}); },
   onLevel(ci,i){ if(this.phase==='pick'&&ci===this.picker){ curLevel=i; this.phase='show'; this.t=0; SFX.ok(); uiAll({mode:'wait',text:'난이도: '+LEVELS[i]}); } },
-  update(dt){ this.t+=dt; if(this.phase==='pick'){ this.pt-=dt; if(this.pt<=0){ curLevel=2; this.phase='show'; this.t=0; } return; } if(this.t>7.5) this.start(); },
+  update(dt){ this.t+=dt; if(this.phase==='pick'){ this.pt-=dt; if(this.pt<=0){ curLevel=2; this.phase='show'; this.t=0; } return; } if(this.t>5) this.start(); },
   start(){ go({ski:Ski,desert:Desert,herod:Herod,maze:Maze,dance:Dance}[this.id]); },
   key(k){ if(k==='Enter'&&this.phase==='show') this.start(); },
   draw(){
     drawMapBg(this.t); ctx.fillStyle='rgba(10,20,50,.78)'; ctx.fillRect(0,0,W,H);
     txt(this.info.title,W/2,150,56,'#ffe66b'); this.info.how.forEach((l,i)=>txt(l,W/2,250+i*56,34));
     if(this.phase==='pick'){ txt('🎲 '+CHARS[this.picker].name+'님이 폰에서 난이도를 골라요… '+Math.ceil(this.pt),W/2,470,30,'#7cff9b'); }
-    else { txt('난이도: '+LEVELS[curLevel],W/2,450,32,'#7cff9b'); const c=Math.ceil(7.5-this.t); txt(c>3?'준비!':String(Math.max(1,c)),W/2,560,80,'#fff'); }
+    else { txt('난이도: '+LEVELS[curLevel],W/2,450,32,'#7cff9b'); const c=Math.ceil(5-this.t); txt(c>3?'준비!':String(Math.max(1,c)),W/2,560,80,'#fff'); }
     const js=joined(); js.forEach((ci,k)=>drawChar(ci,W/2-(js.length-1)*80+k*160,H-10,110,'common:wave',this.t));
   }
 };
 
 // ---------- 지점 사이 퀴즈 ----------
 let quizBag=[];
-function topicOf(q){ const t=q.q+' '+(q.o||[]).join(' '); return TOPICS.find(k=>t.includes(k))||'기타'; }
+function topicOf(q){ const t=(q.ref||'')+' '+q.q+' '+(q.o||[]).join(' '); return TOPICS.find(k=>t.includes(k))||'기타'; }
 let usedTopics=new Set();
 function nextQuiz(filter){ const all=QUIZZES.map((q,i)=>i).filter(i=>!filter||filter(QUIZZES[i])); if(!quizBag.length) quizBag=shuffle(QUIZZES.map((q,i)=>i)); let cand=quizBag.filter(i=>all.includes(i)&&!usedTopics.has(topicOf(QUIZZES[i]))); if(!cand.length){ usedTopics.clear(); cand=quizBag.filter(i=>all.includes(i)); } if(!cand.length){ quizBag=shuffle(QUIZZES.map((q,i)=>i)); cand=quizBag.filter(i=>all.includes(i)); } const qi=cand[0]; quizBag.splice(quizBag.indexOf(qi),1); const t=topicOf(QUIZZES[qi]); if(t!=='기타') usedTopics.add(t); return QUIZZES[qi]; }
 function nextQuizOld(filter){ if(!quizBag.length) quizBag=shuffle(QUIZZES.map((q,i)=>i)); let idx=quizBag.findIndex(i=>!filter||filter(QUIZZES[i])); if(idx<0){ quizBag=shuffle(QUIZZES.map((q,i)=>i)); idx=quizBag.findIndex(i=>!filter||filter(QUIZZES[i])); } const qi=quizBag.splice(idx,1)[0]; return QUIZZES[qi]; }
@@ -445,8 +451,11 @@ const Ending={
   update(dt){ this.t+=dt; if(this.t>8) go(Awards); },
   key(k){ if(k==='Enter'&&this.t>2) go(Awards); },
   draw(){ drawStable(this.t,1);
-    const js=joined(); js.forEach((ci,k)=>{ const tx=W/2-260+k*95; const x=Math.min(tx,-80+this.t*260+k*40); drawChar(ci,x,640,120,this.t>3?'common:give':'run',this.t+k); });
-    if(this.t>3){ emoji('🎁',W/2-40,560,50); txt('아기 예수님께 선물을 드렸어요!',W/2,110,52,'#ffe66b'); txt('메리 크리스마스! 🎄',W/2,175,40,'#fff'); } }
+    const js=joined(), n=js.length;
+    if(this.t>3.2) js.forEach((ci,k)=>{ const gx=W/2+(k-(n-1)/2)*44; const drop=clamp((this.t-3.2-k*0.25)*3,0,1); if(drop>0) emoji('🎁',gx,560-(1-drop)*60,38); });
+    js.forEach((ci,k)=>{ const tx=W/2+(k-(n-1)/2)*150; const from=tx<W/2?-120:W+120; const e=clamp(this.t/2.6,0,1); const x=from+(tx-from)*e;
+      drawChar(ci,x,690,130,e<1?'run':(this.t>3?'common:give':'common:gift'),this.t+k,from>W/2&&e<1); nameTag(ci,x,700,14); });
+    if(this.t>3.4){ txt('다 함께 아기 예수님께 선물을 드렸어요!',W/2,110,46,'#ffe66b'); txt('메리 크리스마스! 🎄',W/2,175,40,'#fff'); } }
 };
 function drawStable(t,glow){
   nightSky(); bigStar(W/2+40,70,34+Math.sin(t*3)*3);
