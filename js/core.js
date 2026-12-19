@@ -289,7 +289,7 @@ let lastGameAt=0;
 
 // ---------- 로비 ----------
 let qrImg=null;
-const VER='35';
+const VER='38';
 function padBase(){ return location.href.split('?')[0].split('#')[0].replace(/[^/]*$/,'')+'pad.html'; }
 function padURL(){ return padBase()+'?r='+room+'&v='+VER; }
 function makeQR(){ try{ const q=qrcode(0,'M'); q.addData(padURL()); q.make(); const im=new Image(); im.src=q.createDataURL(8,2); qrImg=im; }catch(e){} }
@@ -391,7 +391,7 @@ const GAME_INFO={
   ski:   {title:'설원 산맥 · 스키', how:['📱 ◀ ▶ 버튼으로 좌우 이동','⭐ 별 줍기 · 🎁 선물상자 · 🕯️ 무적','중간에 O문 X문 퀴즈!'], pad:'lr'},
   desert:{title:'실크로드 사막 · 그림 갈래길', how:['📱 ◀ ▶ 로 짐승 피하기','갈래길이 나오면 폰에서 그림 고르기','예수님 탄생과 관련된 길로!'], pad:'lr'},
   herod: {title:'예루살렘 · 헤롯왕 병사 피하기', how:['📱 폰을 흔들면 달려요','⚠️ 병사가 돌아보면 폰을 가만히!','중간 퀴즈를 맞히면 3초 무적'], pad:'shake'},
-  maze:  {title:'베들레헴 · 마굿간 미로', how:['📱 폰 화면을 가고 싶은 쪽으로 밀어요','별빛 조각을 모으면 집 문을 열 수 있어요','⭐ 큰 별이나 📖 성경책을 먹으면 병사가 도망가요'], pad:'swipe'},
+  maze:  {title:'베들레헴 · 마굿간 미로', how:['📱 화살표를 누를 때마다 한 칸씩 움직여요','별빛 조각을 모으면 마굿간 문을 열 수 있어요','⭐ 큰 별이나 📖 성경책을 먹으면 병사가 도망가요'], pad:'dpad'},
   dance: {title:'마굿간 앞 · 예수님 앞 공연', how:['📱 오른손에 폰을 들고 일어서요','동그라미에 그림이 닿을 때 화면의 사람처럼!','퀴즈: 폰에서 O / X 버튼을 눌러요'], pad:'dance'},
 };
 let curLevel=2;

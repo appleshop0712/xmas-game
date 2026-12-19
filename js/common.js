@@ -43,7 +43,7 @@ const STOPS = [
 // 노래 (120초 구간, bpm은 추정값, speed는 기본 재생 속도)
 const SONGS = [
   { file:'assets/audio/song1.mp3', title:'예수님 탄생을 축하 드려요', bpm:136, offset:0.31, speed:1.0 },
-  { file:'assets/audio/song2.mp3', title:'메리 메리 크리스마스',       bpm:99.4, offset:0.05, speed:1.3 },
+  { file:'assets/audio/song2.mp3', title:'메리 메리 크리스마스',       bpm:99.4, offset:0.05, speed:1.0 },
   { file:'assets/audio/song3.mp3', title:'우리의 성탄절',             bpm:129.2, offset:0.03, speed:1.0 },
   { file:'assets/audio/song4.mp3', title:'Immanuel Is His Name',      bpm:129.2, offset:0.45, speed:1.0 },
   { file:'assets/audio/song5.mp3', title:'다시 크리스마스',           bpm:136, offset:0.21, speed:1.0 },

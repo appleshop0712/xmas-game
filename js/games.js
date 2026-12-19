@@ -148,9 +148,9 @@ const Herod={
       if(p.star>0) p.star-=dt;
       if(p.frz>0){ p.frz-=dt; p.v=0; p.pose='herod:freeze'; continue; }
       if(p.stun>0){ p.stun-=dt; p.v=0; continue; }
-      p.v+=taps*16; if(m>3) p.v+=Math.min(m-3,14)*26*dt; p.v*=Math.exp(-(m>3||taps>0?2.5:18)*dt); if(p.v<3) p.v=0; p.v=Math.min(p.v,p.star>0?85:62);
+      p.v+=taps*16; if(m>3) p.v+=Math.min(m-3,14)*32*dt; p.v*=Math.exp(-(m>3||taps>0?2.5:18)*dt); if(p.v<3) p.v=0; p.v=Math.min(p.v,p.star>0?100:80);
       const moving=taps>0||m>4.5;
-      if(this.phase==='watch'&&this.wt>0.3&&moving&&p.star<=0){ p.x=Math.max(90,p.x-140); p.v=0; p.stun=1.2; addStar(ci,0); vib(ci,250); SFX.hit(); floatText('😱 들켰다!',p.x,p.y-150,'#ff8a8a'); continue; }
+      if(this.phase==='watch'&&this.wt>0.3&&moving&&p.star<=0){ p.x=Math.max(90,p.x-90); p.v=0; p.stun=1.2; addStar(ci,0); vib(ci,250); SFX.hit(); floatText('😱 들켰다!',p.x,p.y-150,'#ff8a8a'); continue; }
       p.x+=p.v*dt*1.0; if(p.v>0) p.ph+=dt*1.4; p.y=p.y0+Math.sin(p.ph)*16;
       p.pose=this.phase==='watch'?(moving?'herod:surprise':'herod:freeze'):(p.v>8?'run':'herod:stop');
       if(p.x>=this.goal){ p.x=this.goal; p.fin=true; this.order.push(ci); SFX.ok(); vib(ci,200); floatText(this.order.length===1?'🥇 1등 도착!':'도착!',p.x-80,p.y-150); } }
@@ -220,8 +220,8 @@ const Maze={
     const pw=[]; let pc=this.open.filter(([x,y])=>dists.every(d=>d[y][x]>=5)); while(pw.length<4&&pc.length){ let best=null,bd=-1; for(const c of pc){ const md=pw.length?Math.min(...pw.map(h=>Math.abs(h[0]-c[0])+Math.abs(h[1]-c[1]))):Math.random()*99; if(md>bd){bd=md;best=c;} } pw.push(best); pc.splice(pc.indexOf(best),1); }
     this.powers=pw.map(([x,y],i)=>({x,y,em:i%2?'📖':'🌟',t:0}));
     this.sold=[[15,7,'chase'],[8,7,'patrol'],[22,7,'patrol']].map(([x,y,m])=>{ while(g[y][x]!==0){ x++; } return {x,y,px:x,py:y,dir:null,m,speed:5*sf}; });
-    this.quizAt=[7,15,23,31,39,47]; this.qi=0; setupDouble(this); uiAll({mode:'swipe',text:'가고 싶은 쪽으로 화면을 밀어요'}); },
-  onBtn(ci,b){ const p=this.ps[ci]; if(p&&DIRS[b]) p.want=b; },
+    this.quizAt=[7,15,23,31,39,47]; this.qi=0; setupDouble(this); uiAll({mode:'dpad',text:'화살표를 누를 때마다 한 칸씩!'}); },
+  onBtn(ci,b){ const p=this.ps[ci]; if(p&&DIRS[b]){ if(p.want!==b) p.steps=0; p.want=b; p.steps=Math.min((p.steps||0)+1,2); p.ht=0; } },
   canGo(x,y,d){ const [dx,dy]=DIRS[d]; const nx=(x+dx+MC)%MC; return this.g[y+dy]&&this.g[y+dy][nx]===0; },
   stepActor(a,speed,dt,choose){
     if(a.px===a.x&&a.py===a.y){ const d=choose(a); a.dir=d; if(d){ const [dx,dy]=DIRS[d]; a.tx=a.x+dx; a.ty=a.y+dy; } }
@@ -234,8 +234,8 @@ const Maze={
     this.el+=dt; updateDouble(this);
     if(this.qi<this.quizAt.length&&this.el>=this.quizAt[this.qi]){ this.qi++; this.startQuiz(); return; }
     for(const ci of joined()){ const p=this.ps[ci]; if(!p) continue; if(p.inv>0)p.inv-=dt; if(p.hint>0)p.hint-=dt; if(p.stun>0){ p.stun-=dt; continue; }
-      const inp=P[ci].input; for(const b of ['U','D','L','R']) if(inp[b]) p.want=b;
-      const arrived=this.stepActor(p,5.2,dt,a=>{ if(a.want&&this.canGo(a.x,a.y,a.want)) return a.want; if(a.dir&&this.canGo(a.x,a.y,a.dir)) return a.dir; return null; });
+      const inp=P[ci].input; if(p.want&&inp[p.want]){ p.ht=(p.ht||0)+dt; if(p.ht>0.4&&!(p.steps>0)){ p.steps=1; p.ht=0.25; } } else p.ht=0;
+      const arrived=this.stepActor(p,6,dt,a=>{ if(a.steps>0&&a.want&&this.canGo(a.x,a.y,a.want)){ a.steps--; return a.want; } a.steps=0; return null; });
       if(arrived||(p.px===p.x&&p.py===p.y)) this.onTile(ci,p); }
     if(this.fright>0) this.fright-=dt;
     for(const pw of this.powers) if(pw.t>0) pw.t-=dt;
@@ -263,7 +263,7 @@ const Maze={
     for(let i=0;i<drop&&i<near.length;i++) this.frags.add(near[i][0]+','+near[i][1]);
     SFX.hit(); floatText('💂 잡혔다!',MOX+p.x*TS,MOY+p.y*TS-50,'#ff8a8a'); Object.assign(p,{x:p.sx,y:p.sy,px:p.sx,py:p.sy,dir:null,tx:null,want:null,inv:3,stun:0}); },
   startQuiz(){ const q=nextQuiz(); this.quiz=makeQuiz(q,{reward:(right)=>{ right.forEach(ci=>{ const p=this.ps[ci]; if(!p) return; p.frags+=addStar(ci,2,null,null,true); p.hint=2.5; }); },
-    onEnd:()=>{ this.quiz=null; uiAll({mode:'swipe',text:'가고 싶은 쪽으로 화면을 밀어요'}); }}); },
+    onEnd:()=>{ this.quiz=null; uiAll({mode:'dpad',text:'화살표를 누를 때마다 한 칸씩!'}); }}); },
   finish(){ const rest=joined().filter(c=>c!==this.winner).sort((a,b)=>(this.ps[b]?.frags||0)-(this.ps[a]?.frags||0)); const order=this.winner!=null?[this.winner,...rest]:rest;
     endGame(this,'마굿간 미로',order,Object.fromEntries(joined().map(c=>[c,(c===this.winner?'⭐ 진짜 마굿간 발견! · ':'')+'조각 '+(this.ps[c]?.frags||0)+'개']))); },
   draw(){
