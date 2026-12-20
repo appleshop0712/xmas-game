@@ -313,7 +313,7 @@ let lastGameAt=0;
 
 // ---------- 로비 ----------
 let qrImg=null;
-const VER='51';
+const VER='52';
 function padBase(){ return location.href.split('?')[0].split('#')[0].replace(/[^/]*$/,'')+'pad.html'; }
 function padURL(){ return padBase()+'?r='+room+'&v='+VER; }
 function makeQR(){ try{ const q=qrcode(0,'M'); q.addData(padURL()); q.make(); const im=new Image(); im.src=q.createDataURL(8,2); qrImg=im; }catch(e){} }
@@ -416,7 +416,7 @@ function drawMapBg(t){
 const GAME_INFO={
   ski:   {title:'설원 산맥 · 스키', how:['📱 ◀ ▶ 버튼으로 좌우 이동','⭐ 별 줍기 · 🎁 선물상자 · 🕯️ 무적','중간에 O문 X문 퀴즈!'], pad:'lr'},
   desert:{title:'실크로드 사막 · 그림 갈래길', how:['📱 ◀ ▶ 로 짐승 피하기','갈래길이 나오면 폰에서 그림 고르기','예수님 탄생과 관련된 길로!'], pad:'lr'},
-  herod: {title:'예루살렘 · 헤롯왕 병사 피하기', how:['📱 폰을 흔들면 앞으로 달려요','💂 위아래로 다니는 병사를 피해요 (닿으면 뒤로 튕겨요)','퀴즈를 맞히면 슈퍼모드 4초 (병사 통과!)'], pad:'shake'},
+  herod: {title:'예루살렘 · 헤롯왕 병사 피하기', how:['📱 폰을 흔들면 앞으로 달려요 (세게 = 빨리)','💂 병사를 피해요 · ⭐ 잠깐 나타나는 별을 먹으면 +1','퀴즈를 맞히면 슈퍼모드 4초 (병사 통과!)'], pad:'shake'},
   maze:  {title:'베들레헴 · 마굿간 미로', how:['📱 화살표를 누를 때마다 한 칸씩 움직여요','별빛 조각을 모으면 마굿간 문을 열 수 있어요','⭐ 큰 별이나 📖 성경책을 먹으면 병사가 도망가요'], pad:'dpad'},
   dance: {title:'마굿간 앞 · 예수님 앞 공연', how:['🎵 아래에서 올라오는 화살표가 위 선에 닿을 때','📱 폰에서 같은 화살표 버튼을 눌러요 (두 개는 동시에!)','PERFECT · GOOD · COMBO로 점수를 모아요'], pad:'pump'},
 };

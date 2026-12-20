@@ -138,10 +138,10 @@ const Desert={
 /* ---------- 3. 예루살렘 · 헤롯왕 병사 피하기 ---------- */
 const HEROD_MSG='폰을 흔들면 앞으로 가요!<br>위아래로 다니는 병사를 피해요';
 const Herod={
-  enter(){ this.el=0; this.dur=42; this.goal=1110; this.ps={}; this.order=[]; this.quiz=null; const lv=LVF();
-    const js=joined(); const n=js.length; const ys=shuffle(js.map((c,k)=>n===1?520:330+k*(320/Math.max(1,n-1)))); js.forEach((ci,k)=>this.ps[ci]={x:80+rand(0,30),y:ys[k],v:0,stun:0,inv:0,star:0,frz:0,fin:false,taps:P[ci].taps,pose:'run',ph:0});
-    const cols=[420,680,940]; this.sold=cols.map((x,k)=>({x0:x,x,y:k%2?690:180,dir:k%2?-1:1,wait:0.3+k*0.4,sp:(150+k*10)*lv,zp:rand(0,6),zf:rand(2.2,3.2)}));
-    this.quizAt=[7,16,25,34].map(t=>t+rand(-0.5,0.5)); this.qi=0; uiAll({mode:'shake',text:HEROD_MSG}); },
+  enter(){ this.el=0; this.dur=30; this.goal=1110; this.ps={}; this.order=[]; this.quiz=null; const lv=LVF();
+    const js=joined(); const n=js.length; const ys=shuffle(js.map((c,k)=>n===1?520:330+k*(320/Math.max(1,n-1)))); js.forEach((ci,k)=>this.ps[ci]={x:80+rand(0,30),y:ys[k],v:0,stun:0,inv:0,star:0,frz:0,fin:false,taps:P[ci].taps,pose:'run',ph:0,st:null,sn:rand(2,4)});
+    const cols=[360,560,760,960]; this.sold=cols.map((x,k)=>({x0:x,x,y:k%2?690:180,dir:k%2?-1:1,wait:0.3+k*0.4,sp:(150+k*10)*lv,zp:rand(0,6),zf:rand(2.2,3.2)}));
+    this.quizAt=[5,11,17,23].map(t=>t+rand(-0.5,0.5)); this.qi=0; uiAll({mode:'shake',text:HEROD_MSG}); },
   update(dt){
     if(this.quiz){ if(activeQuiz===this.quiz) this.quiz.update(dt); return; }
     this.el+=dt;
@@ -155,10 +155,13 @@ const Herod={
       if(p.frz>0){ p.frz-=dt; p.v=0; p.pose='herod:freeze'; continue; }
       if(p.stun>0){ p.stun-=dt; p.v=0; p.pose='herod:knock'; continue; }
       const on=m>2||taps>0;
-      p.v+=taps*16; if(m>2){ if(p.v<32) p.v=32; p.v+=Math.min(m-2,14)*40*dt; } p.v*=Math.exp(-(on?2.5:10)*dt); if(p.v<3) p.v=0; p.v=Math.min(p.v,p.star>0?110:72);
+      p.v+=taps*16; if(m>2){ if(p.v<32) p.v=32; p.v+=Math.min(m-2,14)*40*dt; } p.v*=Math.exp(-(on?2.5:10)*dt); if(p.v<3) p.v=0; p.v=Math.min(p.v,p.star>0?100:65);
       p.x+=p.v*dt; if(p.v>0) p.ph+=dt*8;
       p.pose=p.v>8?'run':'herod:stop';
       if(p.star<=0&&p.inv<=0) for(const s of this.sold){ if(s.wait>0&&s.y<=182) continue; if(Math.abs(p.x-s.x)<50&&Math.abs(p.y-s.y)<46){ p.x=Math.max(90,p.x-170); p.v=0; p.stun=0.9; p.inv=1.2; vib(ci,250); SFX.hit(); break; } }
+      // 잠깐 나타나는 별: 거리·시간 랜덤 (먹을 수 있을 때도, 못 먹을 때도 있음)
+      if(p.st){ p.st.t-=dt; if(p.x>=p.st.x-22&&p.x<=p.st.x+30){ addStar(ci,1,p.st.x,p.y-120); p.st=null; } else if(p.st.t<=0||p.x>p.st.x+30) p.st=null; }
+      else { p.sn-=dt; if(p.sn<=0&&p.x<this.goal-120){ p.sn=rand(3,5.5); const d=rand(65,255); /* 약 50%는 먹을 수 있음 */ p.st={x:Math.min(this.goal-40,p.x+d),t:rand(1.8,3.2),life:0}; p.st.life=p.st.t; } }
       if(p.x>=this.goal){ p.x=this.goal; p.fin=true; this.order.push(ci); SFX.ok(); vib(ci,200); } }
     if(joined().every(c=>this.ps[c]?.fin)||this.el>=this.dur){ const rest=joined().filter(c=>!this.order.includes(c)).sort((a,b)=>this.ps[b].x-this.ps[a].x); endGame(this,'헤롯왕 병사 피하기',[...this.order,...rest],Object.fromEntries(joined().map(c=>[c,this.ps[c].fin?'성문 도착!':Math.round((this.ps[c].x-80)/(this.goal-80)*100)+'%']))); }
   },
@@ -172,6 +175,7 @@ const Herod={
     const items=[]; for(const s of this.sold) items.push({y:s.y,d:()=>drawSoldier(s.x,s.y,false,s.wait<=0,120)});
     for(const ci of joined()){ const p=this.ps[ci]; if(!p) continue; items.push({y:p.y,d:()=>{
       if(p.star>0){ ctx.save(); ctx.globalAlpha=0.5; ctx.fillStyle=`hsl(${(this.el*400)%360},90%,60%)`; ctx.beginPath(); ctx.arc(p.x,p.y-50,62,0,7); ctx.fill(); ctx.restore(); }
+      if(p.st&&!(p.st.t<0.6&&Math.floor(p.st.t*10)%2)){ bigStar(p.st.x,p.y-45,9,0.7); prop('star',p.st.x,p.y-20,46,false,'⭐'); }
       if(p.frz>0){ ctx.fillStyle='rgba(160,220,255,.45)'; rr(p.x-45,p.y-115,90,118,16); ctx.fill(); }
       ctx.save(); if(p.inv>0&&Math.floor(p.inv*10)%2) ctx.globalAlpha=0.4; drawChar(ci,p.x,p.y,100,p.pose,this.el); ctx.restore(); nameTag(ci,p.x,p.y+16,15); if(p.frz>0) emoji('🧊',p.x+40,p.y-110,30); }}); }
     items.sort((a,b)=>a.y-b.y).forEach(o=>o.d());
