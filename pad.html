@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>게임패드 · 아기 예수님께 선물 배달</title>
 <style>
-@font-face{font-family:'NanumSquareGame';src:url(assets/fonts/NanumSquareR.woff2) format('woff2');font-weight:400;font-display:swap}
-@font-face{font-family:'NanumSquareGame';src:url(assets/fonts/NanumSquareB.woff2) format('woff2');font-weight:700;font-display:swap}
-@font-face{font-family:'NanumSquareGame';src:url(assets/fonts/NanumSquareEB.woff2) format('woff2');font-weight:800;font-display:swap}
+@font-face{font-family:'NanumSquareRoundGame';src:url(assets/fonts/NanumSquareRoundR.woff2) format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:'NanumSquareRoundGame';src:url(assets/fonts/NanumSquareRoundB.woff2) format('woff2');font-weight:700;font-display:swap}
+@font-face{font-family:'NanumSquareRoundGame';src:url(assets/fonts/NanumSquareRoundEB.woff2) format('woff2');font-weight:800;font-display:swap}
 
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
-html,body{margin:0;height:100%;background:#0b1a45;color:#fff;font-family:"NanumSquareGame","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;overflow:hidden;touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+html,body{margin:0;height:100%;background:#0b1a45;color:#fff;font-family:"NanumSquareRoundGame","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;overflow:hidden;touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:100%}
 #pad{touch-action:none}
 #top{display:flex;align-items:center;gap:10px;padding:10px 14px;background:rgba(0,0,0,.35)}
 #top img{width:44px;height:44px;object-fit:contain}
@@ -48,7 +48,7 @@ button:active,button.on{transform:translateY(4px);box-shadow:0 2px 0 rgba(0,0,0,
 <div id="main"><div class="msg">준비 중…</div></div>
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="js/common.js?v=41"></script>
+<script src="js/common.js?v=42"></script>
 <script>
 const room=(new URLSearchParams(location.search).get('r')||'').toUpperCase();
 const main=document.getElementById('main');

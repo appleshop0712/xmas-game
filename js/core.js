@@ -4,8 +4,8 @@ const cv=document.getElementById('c'), ctx=cv.getContext('2d');
 cv.width=W; cv.height=H;
 function fit(){ const s=Math.min(innerWidth/W,innerHeight/H); cv.style.width=W*s+'px'; cv.style.height=H*s+'px'; }
 addEventListener('resize',fit); fit();
-const FONT='"NanumSquareGame","Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif';
-try{ ['400','bold','800'].forEach(w=>document.fonts.load(w+' 20px NanumSquareGame')); }catch(e){}
+const FONT='"NanumSquareRoundGame","Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif';
+try{ ['400','bold','800'].forEach(w=>document.fonts.load(w+' 20px NanumSquareRoundGame')); }catch(e){}
 const rand=(a,b)=>a+Math.random()*(b-a), irand=(a,b)=>Math.floor(rand(a,b+1));
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
@@ -304,7 +304,7 @@ let lastGameAt=0;
 
 // ---------- 로비 ----------
 let qrImg=null;
-const VER='41';
+const VER='42';
 function padBase(){ return location.href.split('?')[0].split('#')[0].replace(/[^/]*$/,'')+'pad.html'; }
 function padURL(){ return padBase()+'?r='+room+'&v='+VER; }
 function makeQR(){ try{ const q=qrcode(0,'M'); q.addData(padURL()); q.make(); const im=new Image(); im.src=q.createDataURL(8,2); qrImg=im; }catch(e){} }
