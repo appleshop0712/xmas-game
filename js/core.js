@@ -29,7 +29,18 @@ function iconFor(s){ for(const k in ICONS) if(String(s).includes(k)) return ICON
 /* ===================== 그림 ===================== */
 const IMG={};
 function loadImg(key,src){ const im=new Image(); im.onload=()=>IMG[key]=im; im.src=src; }
-CHARS.forEach((c,i)=>{ loadImg('idle'+i,'assets/chars/'+c.file+'.png'); if(c.sprites) for(const k in SHEETS) loadImg('s'+i+'_'+k,c.sprites+SHEETS[k].file); });
+CHARS.forEach((c,i)=>{ loadImg('idle'+i,'assets/chars/'+c.file+'.png'); if(c.sprites) for(const k in SHEETS) loadImg('s'+i+'_'+k,c.sprites+SHEETS[k].file+'?v=40'); });
+['title','intro','map','ski','desert','herod','maze','stage'].forEach(k=>loadImg('bg_'+k,'assets/bg/'+k+'.jpg?v=40'));
+['props_01','props_02','props_03'].forEach(k=>loadImg(k,'assets/props/'+k+'.png?v=40'));
+// 배경 그림 (없으면 밤하늘)
+function drawBg(k,oy=0){ const im=IMG['bg_'+k]; if(!im){ nightSky(); return false; } if(!oy){ ctx.drawImage(im,0,0,W,H); return true; }
+  const y=((oy%H)+H)%H; ctx.drawImage(im,0,y,W,H); ctx.drawImage(im,0,y-H,W,H); return true; }
+// 소품 시트: 3열×2행, 칸 256px. y = 바닥 기준
+const PROP={ tree:['props_01',0], rock:['props_01',1], snowman:['props_01',2], star:['props_01',3], candle:['props_01',4], gift:['props_01',5],
+  wolf:['props_02',0], lion:['props_02',1], snake:['props_02',2], soldier:['props_02',3], soldierWalk:['props_02',4], soldierAngry:['props_02',5],
+  manger:['props_03',0], magi:['props_03',1], shepherd:['props_03',2], whale:['props_03',3], lionden:['props_03',4], sling:['props_03',5] };
+function prop(k,x,y,h,flip=false,fallback=''){ const d=PROP[k], im=d&&IMG[d[0]]; if(!im){ if(fallback) emoji(fallback,x,y-h/2,h*0.8); return; }
+  const f=d[1], sx=(f%3)*256, sy=Math.floor(f/3)*256, s=h/236; ctx.save(); ctx.translate(x,y); if(flip) ctx.scale(-1,1); ctx.drawImage(im,sx,sy,256,256,-128*s,-246*s,256*s,256*s); ctx.restore(); }
 const SNOW=Array.from({length:90},()=>({x:rand(0,W),y:rand(0,H),r:rand(1.5,3.5),v:rand(25,60),d:rand(0,6)}));
 function snow(dt){for(const s of SNOW){s.y+=s.v*dt;s.x+=Math.sin(s.d+=dt)*0.4;if(s.y>H){s.y=-5;s.x=rand(0,W);}}}
 function drawSnow(a=0.85){ctx.fillStyle=`rgba(255,255,255,${a})`;for(const s of SNOW){ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,7);ctx.fill();}}
@@ -45,12 +56,13 @@ function drawChar(ci,x,y,h,pose='idle',t=0,flip=false,alpha=1){
   ctx.save(); ctx.globalAlpha=alpha; ctx.translate(x,y); if(flip) ctx.scale(-1,1);
   const sh=c.sprites&&IMG['s'+ci+'_'+(sheet==='idle'?'common':sheet)];
   if(sh){
-    let f=0;
+    let f=0; const cols=(SHEETS[sheet==='idle'?'common':sheet]||{}).cols||3;
     if(sheet==='idle') f=SHEETS.common.idle;
     else if(sheet==='run') f=Math.floor(t*10)%6;
-    else if(sheet==='verse') f=fr==='f'?(Math.floor(t*8)%2):SHEETS.verse[fr];
+    else if(sheet==='verse') f=fr==='f'?(Math.floor(t*8)%2):(SHEETS.verse[fr]??0);
     else f=SHEETS[sheet][fr]??0;
-    const s=h/440; ctx.drawImage(sh,(f%3)*512,Math.floor(f/3)*512,512,512,-256*s,-500*s,512*s,512*s);
+    if(sheet==='verse'&&f>3) f=0;   // 빈 칸(4·5) 절대 사용 안 함
+    const s=h/220; ctx.drawImage(sh,(f%cols)*256,Math.floor(f/cols)*256,256,256,-128*s,-250*s,256*s,256*s);
   } else {
     const im=IMG['idle'+ci];
     let rot=0,bob=0;
@@ -289,7 +301,7 @@ let lastGameAt=0;
 
 // ---------- 로비 ----------
 let qrImg=null;
-const VER='38';
+const VER='40';
 function padBase(){ return location.href.split('?')[0].split('#')[0].replace(/[^/]*$/,'')+'pad.html'; }
 function padURL(){ return padBase()+'?r='+room+'&v='+VER; }
 function makeQR(){ try{ const q=qrcode(0,'M'); q.addData(padURL()); q.make(); const im=new Image(); im.src=q.createDataURL(8,2); qrImg=im; }catch(e){} }
@@ -300,7 +312,7 @@ const Lobby={
   update(dt){ this.t+=dt; if(this.warn>0) this.warn-=dt; },
   key(k){ if(k==='Enter') this.start(); if(k==='KeyK') addKB(1); if(k==='KeyL') addKB(2); },
   draw(){
-    nightSky(); drawSnow(); txt('v'+VER,W-20,H-14,16,'rgba(255,255,255,.6)','right');
+    drawBg('title'); drawSnow(0.6); txt('v'+VER,W-20,H-14,16,'rgba(255,255,255,.6)','right');
     txt('🎁 아기 예수님께 선물 배달',W/2+260,175,46,'#ffe66b'); txt('Happy Birthday, Jesus!',W/2+260,228,34,'#fff'); txt(S.bgm===false?'배경음악 꺼짐':'배경음악 켜짐',W/2+380,86,18,'#ccd','left');
     panel(40,60,440,600,'rgba(255,255,255,.95)',24);
     txt('📱 폰으로 QR을 찍어요',260,105,28,'#7a1f1f','center',false);
@@ -331,7 +343,7 @@ const Intro={
   click(){ this.next(); },
   draw(){
     const open=clamp((this.t-0.3)/1.2,0,1);
-    const g=ctx.createLinearGradient(0,0,0,H); g.addColorStop(0,'#0b1a45'); g.addColorStop(0.6,'#2c4a8a'); g.addColorStop(1,'#6b7fb8'); ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+    if(!drawBg('intro')){ const g=ctx.createLinearGradient(0,0,0,H); g.addColorStop(0,'#0b1a45'); g.addColorStop(0.6,'#2c4a8a'); g.addColorStop(1,'#6b7fb8'); ctx.fillStyle=g; ctx.fillRect(0,0,W,H); }
     ctx.save(); ctx.globalAlpha=open; const rg=ctx.createRadialGradient(W/2,-40,20,W/2,-40,520); rg.addColorStop(0,'rgba(255,248,210,1)'); rg.addColorStop(1,'rgba(255,248,210,0)'); ctx.fillStyle=rg; ctx.fillRect(0,0,W,H);
     for(let i=0;i<9;i++){ const a=(i-4)*0.16+Math.sin(this.t*0.6+i)*0.02; ctx.fillStyle='rgba(255,245,200,0.10)'; ctx.beginPath(); ctx.moveTo(W/2,-40); ctx.lineTo(W/2+Math.sin(a)*900-50,H); ctx.lineTo(W/2+Math.sin(a)*900+50,H); ctx.fill(); } ctx.restore();
     const cloud=(x,y,s)=>{ ctx.fillStyle='rgba(235,240,255,.92)'; [[0,0,1],[0.7,0.1,0.8],[-0.7,0.12,0.75],[0.35,-0.35,0.7],[-0.3,-0.3,0.65]].forEach(([dx,dy,r])=>{ctx.beginPath();ctx.arc(x+dx*s,y+dy*s,r*s*0.6,0,7);ctx.fill();}); };
@@ -361,7 +373,7 @@ const MapScene={
   key(k){ if(k==='Enter'||k==='Space') this.next(); if(S.mapMode==='free'){ const n=['Digit1','Digit2','Digit3','Digit4','Digit5'].indexOf(k); if(n>=0){ journey=n+1; go(GameIntro,STOPS[n+1].id);} if(k==='KeyE'){ stopBgm(); go(Ending);} } },
   click(x,y){ if(S.mapMode==='free') STOPS.forEach((s,i)=>{ if(i>0&&Math.hypot(x-s.x,y-s.y)<50){ journey=i; go(GameIntro,s.id);} }); },
   draw(){
-    drawMapBg(this.t);
+    if(!drawBg('map')) drawMapBg(this.t);
     // 길
     ctx.save(); ctx.setLineDash([14,12]); ctx.lineWidth=7; ctx.strokeStyle='rgba(122,60,20,.75)'; ctx.beginPath(); STOPS.forEach((s,i)=>i?ctx.lineTo(s.x,s.y):ctx.moveTo(s.x,s.y)); ctx.stroke(); ctx.restore();
     STOPS.forEach((s,i)=>{ const done=i<=journey; const cur=i===journey; ctx.beginPath(); ctx.arc(s.x,s.y,cur?34:28,0,7); ctx.fillStyle=done?'#ffe66b':'#fff'; ctx.fill(); ctx.lineWidth=5; ctx.strokeStyle='#7a1f1f'; ctx.stroke();
@@ -404,7 +416,7 @@ const GameIntro={
   start(){ go({ski:Ski,desert:Desert,herod:Herod,maze:Maze,dance:Dance}[this.id]); },
   key(k){ if(this.phase==='pick'){ const n=+String(k).replace('Digit','').replace('Numpad',''); if(n>=1&&n<=5) this.setLevel(n-1); else if(k==='Enter') this.setLevel(S.level); return; } if(k==='Enter') this.start(); },
   draw(){
-    drawMapBg(this.t); ctx.fillStyle='rgba(10,20,50,.78)'; ctx.fillRect(0,0,W,H);
+    if(!drawBg('map')) drawMapBg(this.t); ctx.fillStyle='rgba(10,20,50,.78)'; ctx.fillRect(0,0,W,H);
     txt(this.info.title,W/2,150,56,'#ffe66b'); this.info.how.forEach((l,i)=>txt(l,W/2,250+i*56,34));
     if(this.phase==='pick'){ txt('난이도를 골라요! (화면 클릭 · 숫자키 1~5 · 아무 폰에서나)',W/2,440,30,'#7cff9b'); }
     else { txt('난이도: '+LEVELS[curLevel],W/2,450,32,'#7cff9b'); const c=Math.ceil(5-this.t); txt(c>3?'준비!':String(Math.max(1,c)),W/2,560,80,'#fff'); }
@@ -423,7 +435,7 @@ const QuizBreak={
   ask(){ this.n++; const q=nextQuiz(); this.quiz=makeQuiz(q,{reward:(right,order)=>{ right.forEach(ci=>addStar(ci,2,null,null,true)); if(order[0]!=null) addStar(order[0],1,null,null,true); this.fast=order[0]; },
     onEnd:()=>{ if(this.n<this.total) this.ask(); else this.after(); }}); this.fast=null; },
   update(dt){ this.t+=dt; if(this.quiz&&activeQuiz===this.quiz) this.quiz.update(dt); },
-  draw(){ nightSky(); drawSnow(0.5); txt('📖 성경 퀴즈 '+this.n+'/'+this.total+'  ·  정답 +2⭐, 가장 빨리 맞힌 사람 +1⭐',W/2,40,24,'#ffe66b'); if(this.quiz) drawQuiz(this.quiz);
+  draw(){ drawBg('intro'); drawSnow(0.5); txt('📖 성경 퀴즈 '+this.n+'/'+this.total+'  ·  정답 +2⭐, 가장 빨리 맞힌 사람 +1⭐',W/2,40,24,'#ffe66b'); if(this.quiz) drawQuiz(this.quiz);
     if(this.quiz&&this.quiz.phase==='reveal'&&this.fast!=null) txt('⚡ 가장 빨리 맞힌 사람: '+CHARS[this.fast].name,W/2,H-24,22,'#7cff9b'); }
 };
 
@@ -435,7 +447,7 @@ const RankScene={
   update(dt){ this.t+=dt; if(this.t>7) this.next(); },
   next(){ if(S.mapMode==='journey'&&journey<STOPS.length-1) go(QuizBreak,()=>go(MapScene)); else go(MapScene); },
   key(k){ if(k==='Enter'&&this.t>1.5) this.next(); },
-  draw(){ nightSky(); drawSnow();
+  draw(){ drawBg('intro'); drawSnow();
     txt('🏁 '+this.title+' 결과',W/2,80,46,'#ffe66b');
     this.order.forEach((ci,k)=>{ const y=160+k*95; panel(W/2-420,y,840,82,k===0?'rgba(255,230,107,.3)':'rgba(255,255,255,.1)',20);
       txt((k+1)+'등',W/2-370,y+41,36,k===0?'#ffe66b':'#fff'); drawChar(ci,W/2-280,y+80,76,k===0?'common:win':'idle',this.t);
@@ -457,6 +469,7 @@ const Ending={
     if(this.t>3.4){ txt('다 함께 아기 예수님께 선물을 드렸어요!',W/2,110,46,'#ffe66b'); txt('메리 크리스마스! 🎄',W/2,175,40,'#fff'); } }
 };
 function drawStable(t,glow){
+  if(drawBg('stage')){ const g=ctx.createRadialGradient(W/2,470,10,W/2,470,240); g.addColorStop(0,`rgba(255,235,160,${0.35*glow})`); g.addColorStop(1,'rgba(255,235,160,0)'); ctx.fillStyle=g; ctx.fillRect(0,0,W,H); return; }
   nightSky(); bigStar(W/2+40,70,34+Math.sin(t*3)*3);
   ctx.fillStyle='rgba(255,240,150,.12)'; ctx.beginPath(); ctx.moveTo(W/2+40,70); ctx.lineTo(W/2-260,560); ctx.lineTo(W/2+340,560); ctx.fill();
   ctx.fillStyle='#c9a96e'; ctx.fillRect(0,560,W,H-560);

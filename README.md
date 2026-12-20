@@ -1,4 +1,4 @@
-# 아기 예수님께 선물 배달 — 크리스마스 파티 게임 v3.0
+# 아기 예수님께 선물 배달 — 크리스마스 파티 게임 v4.0
 
 TV(PC)에 게임 화면을 띄우고, 휴대폰으로 QR을 찍어 게임패드로 쓰는 5인 파티 게임입니다.
 
@@ -24,3 +24,10 @@ TV(PC)에 게임 화면을 띄우고, 휴대폰으로 QR을 찍어 게임패드�
 
 ## 춤 포즈 그림 (선택)
 캐릭터별 춤 포즈 시트(3열 2행: 위·아래·왼쪽 / 오른쪽·흔들기·하트)를 `dance.png`로 캐릭터 스프라이트 폴더에 넣으면 공연 게임에서 사용합니다.
+
+## v4.0 그림 파일 (새로 추가)
+- assets/bg/ : 배경 8장 (title, intro, map, ski, desert, herod, maze, stage)
+- assets/sprites/char01~05/ : 캐릭터 5명 × 6시트 (common, run, ski, herod, verse, perform) — 초록 배경 제거한 투명 PNG
+  - char01 손님, char02 오, char03 빵떡, char04 다인, char05 왕만두
+- assets/props/ : 소품 3장 (props_01 스키, props_02 동물·병사, props_03 갈래길 그림)
+- assets/chars/c1~c5.png : 폰에 보이는 캐릭터 그림
