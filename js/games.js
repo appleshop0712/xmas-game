@@ -136,45 +136,47 @@ const Desert={
 };
 
 /* ---------- 3. 예루살렘 · 헤롯왕 병사 피하기 ---------- */
+const HEROD_MSG='폰을 흔들면 앞으로 가요!<br>위아래로 다니는 병사를 피해요';
 const Herod={
-  enter(){ this.el=0; this.sp=0; this.dur=42; this.goal=1110; this.ps={}; this.phase='safe'; this.pt=rand(2.5,4); this.order=[]; this.quiz=null;
-    const js=joined(); const ys=shuffle(js.map((c,k)=>360+k*(280/Math.max(1,js.length-1)))); js.forEach((ci,k)=>this.ps[ci]={x:80+rand(0,40),y:ys[k],y0:ys[k],ph:rand(0,6),v:0,stun:0,star:0,frz:0,fin:false,taps:P[ci].taps,pose:'run'});
-    this.quizAt=[7,16,25,34].map(t=>t+rand(-0.5,0.5)); this.qi=0; uiAll({mode:'shake',text:'폰을 흔들면 달려요!<br>병사가 보면 가만히!'}); },
+  enter(){ this.el=0; this.dur=42; this.goal=1110; this.ps={}; this.order=[]; this.quiz=null; const lv=LVF();
+    const js=joined(); const n=js.length; const ys=shuffle(js.map((c,k)=>n===1?520:330+k*(320/Math.max(1,n-1)))); js.forEach((ci,k)=>this.ps[ci]={x:80+rand(0,30),y:ys[k],v:0,stun:0,inv:0,star:0,frz:0,fin:false,taps:P[ci].taps,pose:'run',ph:0});
+    const cols=[400,660,920]; this.sold=cols.map((x,k)=>({x,y:180,dir:1,wait:0.4+k*0.9,sp:(130+k*12)*lv}));
+    this.quizAt=[7,16,25,34].map(t=>t+rand(-0.5,0.5)); this.qi=0; uiAll({mode:'shake',text:HEROD_MSG}); },
   update(dt){
     if(this.quiz){ if(activeQuiz===this.quiz) this.quiz.update(dt); return; }
-    this.el+=dt; const lv=LVF(); this.pt-=dt; this.wt=(this.wt||0)+dt; { const tg=this.phase==='safe'?0:1; this.sp=(this.sp||0)+clamp(tg-(this.sp||0),-dt/1.0,dt/1.1); }
-    if(this.phase==='safe'&&this.pt<=0){ this.phase='warn'; this.pt=1.6; SFX.tick(); speak('병사가 온다!',{rate:1.2}); }
-    else if(this.phase==='warn'&&this.pt<=0){ this.phase='watch'; this.pt=rand(2.5,3.6)*lv; this.wt=0; SFX.bell(); speak('멈춰라!',{rate:1.1}); }
-    else if(this.phase==='watch'&&this.pt<=0){ this.phase='safe'; this.pt=rand(1.8,3.2)/lv; }
-    if(this.qi<this.quizAt.length&&this.el>=this.quizAt[this.qi]&&this.phase==='safe'){ this.qi++; this.startQuiz(); return; }
+    this.el+=dt;
+    if(this.qi<this.quizAt.length&&this.el>=this.quizAt[this.qi]){ this.qi++; this.startQuiz(); return; }
+    // 병사: 성문(위)에서 나와 아래까지 갔다가 다시 올라가서 잠깐 쉼
+    for(const s of this.sold){ if(s.wait>0){ s.wait-=dt; continue; } s.y+=s.dir*s.sp*dt;
+      if(s.y>=690){ s.y=690; s.dir=-1; } if(s.y<=180&&s.dir<0){ s.y=180; s.dir=1; s.wait=rand(0.5,1.4)/LVF(); } }
     for(const ci of joined()){ const p=this.ps[ci]; if(!p||p.fin) continue;
-      const taps=P[ci].taps-p.taps; p.taps=P[ci].taps; const m=shakeLevel(ci,250);
-      if(p.star>0) p.star-=dt;
+      const taps=P[ci].taps-p.taps; p.taps=P[ci].taps; const m=shakeLevel(ci,300);
+      if(p.star>0) p.star-=dt; if(p.inv>0) p.inv-=dt;
       if(p.frz>0){ p.frz-=dt; p.v=0; p.pose='herod:freeze'; continue; }
-      if(p.stun>0){ p.stun-=dt; p.v=0; continue; }
-      p.v+=taps*16; if(m>3) p.v+=Math.min(m-3,14)*32*dt; p.v*=Math.exp(-(m>3||taps>0?2.5:18)*dt); if(p.v<3) p.v=0; p.v=Math.min(p.v,p.star>0?100:80);
-      const moving=taps>0||m>4.5;
-      if(this.phase==='watch'&&this.wt>0.3&&moving&&p.star<=0){ p.x=Math.max(90,p.x-90); p.v=0; p.stun=1.2; addStar(ci,0); vib(ci,250); SFX.hit(); floatText('😱 들켰다!',p.x,p.y-150,'#ff8a8a'); continue; }
-      p.x+=p.v*dt*1.0; if(p.v>0) p.ph+=dt*1.4; p.y=p.y0+Math.sin(p.ph)*16;
-      p.pose=this.phase==='watch'?(moving?'herod:surprise':'herod:freeze'):(p.v>8?'run':'herod:stop');
-      if(p.x>=this.goal){ p.x=this.goal; p.fin=true; this.order.push(ci); SFX.ok(); vib(ci,200); floatText(this.order.length===1?'🥇 1등 도착!':'도착!',p.x-80,p.y-150); } }
-    if(joined().every(c=>this.ps[c]?.fin)||this.el>=this.dur){ const rest=joined().filter(c=>!this.order.includes(c)).sort((a,b)=>this.ps[b].x-this.ps[a].x); endGame(this,'헤롯왕 병사 피하기',[...this.order,...rest],Object.fromEntries(joined().map(c=>[c,this.ps[c].fin?'성문 도착 '+(this.order.indexOf(c)+1)+'번째':'간 거리 '+Math.round((this.ps[c].x-90)/10.2)+'%']))); }
+      if(p.stun>0){ p.stun-=dt; p.v=0; p.pose='herod:knock'; continue; }
+      const on=m>2||taps>0;
+      p.v+=taps*16; if(m>2) p.v+=Math.min(m-2,14)*34*dt; p.v*=Math.exp(-(on?2.5:16)*dt); if(p.v<3) p.v=0; p.v=Math.min(p.v,p.star>0?110:80);
+      p.x+=p.v*dt; if(p.v>0) p.ph+=dt*8;
+      p.pose=p.v>8?'run':'herod:stop';
+      if(p.star<=0&&p.inv<=0) for(const s of this.sold){ if(s.wait>0&&s.y<=182) continue; if(Math.abs(p.x-s.x)<42&&Math.abs(p.y-s.y)<46){ p.x=Math.max(90,p.x-110); p.v=0; p.stun=0.6; p.inv=1.4; vib(ci,250); SFX.hit(); break; } }
+      if(p.x>=this.goal){ p.x=this.goal; p.fin=true; this.order.push(ci); SFX.ok(); vib(ci,200); } }
+    if(joined().every(c=>this.ps[c]?.fin)||this.el>=this.dur){ const rest=joined().filter(c=>!this.order.includes(c)).sort((a,b)=>this.ps[b].x-this.ps[a].x); endGame(this,'헤롯왕 병사 피하기',[...this.order,...rest],Object.fromEntries(joined().map(c=>[c,this.ps[c].fin?'성문 도착!':Math.round((this.ps[c].x-80)/(this.goal-80)*100)+'%']))); }
   },
   startQuiz(){ const q=nextQuiz(); this.quiz=makeQuiz(q,{reward:(right)=>{ for(const ci of joined()){ const p=this.ps[ci]; if(!p||p.fin) continue; if(right.includes(ci)) p.star=4; else p.frz=2; } },
-    onEnd:()=>{ this.quiz=null; uiAll({mode:'shake',text:'폰을 흔들면 달려요!<br>병사가 보면 가만히!'}); for(const ci of joined()){ const p=this.ps[ci]; if(!p) continue; if(p.star>0) floatText('🌟 슈퍼모드 4초!',p.x,p.y-150,'#7cff9b'); else if(p.frz>0) floatText('🧊 2초 가만히!',p.x,p.y-150,'#9fd4ff'); } }}); },
+    onEnd:()=>{ this.quiz=null; uiAll({mode:'shake',text:HEROD_MSG}); }}); },
   draw(){
     if(!drawBg('herod')){ const g=ctx.createLinearGradient(0,0,0,H); g.addColorStop(0,'#f2a65a'); g.addColorStop(1,'#e2c08a'); ctx.fillStyle=g; ctx.fillRect(0,0,W,H); }
     panel(1120,120,180,44,'rgba(0,0,0,.45)',12); txt('예루살렘 성문',1210,142,22,'#fff');
-    // 병사
-    const watch=this.phase==='watch';
-    const sp=this.sp||0; if(sp>0.02) [[1000,300],[1060,450],[1000,600]].forEach(([tx,ty],k)=>{ const e=clamp(sp*1.3-k*0.15,0,1); if(e<=0) return; const sx=1210+(tx-1210)*e, sy=640+(ty-640)*e; ctx.save(); ctx.globalAlpha=clamp(e*4,0,1); drawSoldier(sx,sy+(e<1?Math.abs(Math.sin(this.el*12+k))*-6:0),watch,e<1); ctx.restore(); });
-    for(const ci of joined().slice().sort((a,b)=>this.ps[a].y-this.ps[b].y)){ const p=this.ps[ci]; if(!p) continue;
+    // 위쪽 성벽의 작은 성문들
+    for(const s of this.sold){ ctx.fillStyle='#5a3a22'; ctx.beginPath(); ctx.moveTo(s.x-42,184); ctx.lineTo(s.x-42,138); ctx.arc(s.x,138,42,Math.PI,0); ctx.lineTo(s.x+42,184); ctx.fill(); ctx.fillStyle='#1c1008'; ctx.beginPath(); ctx.moveTo(s.x-32,184); ctx.lineTo(s.x-32,140); ctx.arc(s.x,140,32,Math.PI,0); ctx.lineTo(s.x+32,184); ctx.fill();
+      ctx.strokeStyle='rgba(120,60,30,.35)'; ctx.setLineDash([10,10]); ctx.lineWidth=4; ctx.beginPath(); ctx.moveTo(s.x,190); ctx.lineTo(s.x,700); ctx.stroke(); ctx.setLineDash([]); }
+    const items=[]; for(const s of this.sold) items.push({y:s.y,d:()=>drawSoldier(s.x,s.y,false,s.wait<=0,120)});
+    for(const ci of joined()){ const p=this.ps[ci]; if(!p) continue; items.push({y:p.y,d:()=>{
       if(p.star>0){ ctx.save(); ctx.globalAlpha=0.5; ctx.fillStyle=`hsl(${(this.el*400)%360},90%,60%)`; ctx.beginPath(); ctx.arc(p.x,p.y-50,62,0,7); ctx.fill(); ctx.restore(); }
       if(p.frz>0){ ctx.fillStyle='rgba(160,220,255,.45)'; rr(p.x-45,p.y-115,90,118,16); ctx.fill(); }
-      drawChar(ci,p.x,p.y,100,p.stun>0?'herod:knock':p.pose,this.el); nameTag(ci,p.x,p.y+16,15); if(p.frz>0) emoji('🧊',p.x+40,p.y-110,30); }
-    if(watch){ const s=1+Math.sin(this.el*10)*0.04; ctx.save(); ctx.translate(W/2,170); ctx.scale(s,s); txt('🧊 멈춰라! 폰을 가만히!',0,0,60,'#7fd3ff'); ctx.restore(); }
-    else if(this.phase==='warn') txt('⚠️ 헤롯왕의 병사가 돌아본다!',W/2,170,50,'#ff9f43');
-    else txt('📳 폰을 흔들어 달려요!',W/2,170,40,'#fff');
+      ctx.save(); if(p.inv>0&&Math.floor(p.inv*10)%2) ctx.globalAlpha=0.4; drawChar(ci,p.x,p.y,100,p.pose,this.el); ctx.restore(); nameTag(ci,p.x,p.y+16,15); if(p.frz>0) emoji('🧊',p.x+40,p.y-110,30); }}); }
+    items.sort((a,b)=>a.y-b.y).forEach(o=>o.d());
+    txt('📳 흔들어서 앞으로! 병사를 피해요',W/2,H-22,26,'#fff');
     scoreBar(); drawTimer(this);
     if(this.quiz){ txt('📖 퀴즈! 맞히면 슈퍼모드 4초, 틀리면 2초 가만히',W/2,60,26,'#ffe66b'); drawQuiz(this.quiz,true); }
   }
@@ -254,7 +256,7 @@ const Maze={
     const pw=this.powers.find(q=>q.x===p.x&&q.y===p.y&&q.t<=0); if(pw){ pw.t=15; this.fright=6; SFX.fanfare(); floatText(pw.em+' 병사들이 도망가요!',MOX+p.x*TS,MOY+p.y*TS-50,'#7cff9b'); }
     const hi=this.houses.findIndex(h=>h.x===p.x&&h.y===p.y);
     if(hi>=0&&!this.winner&&p.frags>=this.target&&!this.houses[hi].x2&&p.lastHouse!==hi){ p.lastHouse=hi;
-      if(hi===this.real){ this.winner=ci; this.endT=0; SFX.fanfare(); setTimeout(()=>speak('응애, 응애!',{rate:1.1}),400); vib(ci,400); uiAll({mode:'wait',text:'⭕ '+nim(CHARS[ci].name)+'이 진짜 마굿간을 찾았어요!'}); }
+      if(hi===this.real){ this.winner=ci; this.endT=0; SFX.fanfare(); vib(ci,400); uiAll({mode:'wait',text:'⭕ '+nim(CHARS[ci].name)+'이 진짜 마굿간을 찾았어요!'}); }
       else { this.houses[hi].x2=true; p.stun=3; SFX.bad(); vib(ci,300); floatText('❌ 빈 마굿간!',MOX+p.x*TS,MOY+p.y*TS-40,'#ff8a8a'); } }
     if(hi<0) p.lastHouse=null;
   },
@@ -284,7 +286,7 @@ const Maze={
     scoreBar(ci=>' · 조각 '+(this.ps[ci]?.frags||0)+'/'+this.target); drawTimer(this); drawDouble();
     txt('조각 '+this.target+'개 모으면 🏮 → 🛖 마굿간 문 열기 · 🌟📖 먹으면 병사가 도망!',W/2,H-28,20,'#fff');
     if(this.quiz){ drawQuiz(this.quiz,true); txt('📖 퀴즈! 맞히면 조각 +2, 마굿간 방향 힌트',W/2,60,26,'#ffe66b'); }
-    if(this.endT>=0) { panel(W/2-360,H/2-50,720,100,'rgba(0,0,0,.75)',24); txt('⭕ '+nim(CHARS[this.winner].name)+'이 진짜 마굿간을 찾았어요! 응애~',W/2,H/2,36,'#ffe66b'); }
+    if(this.endT>=0) { panel(W/2-360,H/2-50,720,100,'rgba(0,0,0,.75)',24); txt('⭕ '+nim(CHARS[this.winner].name)+'이 진짜 마굿간을 찾았어요!',W/2,H/2,36,'#ffe66b'); }
   }
 };
 
@@ -325,67 +327,77 @@ function drawPicto(x,y,s,key,amt,t,color='#fff'){
   if(key==='still'&&e>0.5) emoji('💗',0,-98,40);
   ctx.restore();
 }
-const Dance={
-  enter(){ this.el=0; this.song=pick(SONGS); this.rate=S.songSpeed==='auto'?this.song.speed:+S.songSpeed;
-    stopBgm(); this.audio=new Audio(this.song.file); this.audio.playbackRate=this.rate; this.audio.preservesPitch=true; this.audio._base=0.45*S.volume; this.audio.volume=this.audio._base; duckers=[this.audio]; this.audio.play().catch(()=>{}); this.reveal=null;
+const PUMP_KEYS=['L','D','U','R'], PUMP_COL={L:'#ff6fae',D:'#3fa9ff',U:'#38d26b',R:'#ffc43d'}, PUMP_ROT={L:-Math.PI/2,D:Math.PI,U:0,R:Math.PI/2};
+function drawPumpArrow(x,y,s,key,fill,glow){ ctx.save(); ctx.translate(x,y); ctx.rotate(PUMP_ROT[key]); ctx.scale(s,s);
+  ctx.beginPath(); ctx.moveTo(0,-40); ctx.lineTo(38,0); ctx.lineTo(16,0); ctx.lineTo(16,38); ctx.lineTo(-16,38); ctx.lineTo(-16,0); ctx.lineTo(-38,0); ctx.closePath();
+  if(glow){ ctx.shadowColor=PUMP_COL[key]; ctx.shadowBlur=24; }
+  if(fill){ ctx.fillStyle=PUMP_COL[key]; ctx.fill(); ctx.lineWidth=5; ctx.strokeStyle='#fff'; ctx.stroke(); } else { ctx.lineWidth=6; ctx.strokeStyle='rgba(255,255,255,.85)'; ctx.stroke(); }
+  ctx.restore(); }
+const Dance={   // 펌프 방식 공연 (1분 30초)
+  enter(){ this.el=0; this.song=pick(SONGS); this.rate=S.songSpeed==='auto'?this.song.speed:+S.songSpeed; this.total=90;
+    stopBgm(); this.audio=new Audio(this.song.file); this.audio.playbackRate=this.rate; this.audio.preservesPitch=true; this.audio._base=0.5*S.volume; this.audio.volume=this.audio._base; duckers=[this.audio]; this.audio.play().catch(()=>{}); this.reveal=null;
     this.ended=false; this.audio.onended=()=>{ this.ended=true; };
-    this.beat=60/this.song.bpm; this.pts={}; this.fb={}; this.kbT={}; joined().forEach(c=>{this.pts[c]=0;this.kbT[c]=[];});
-    const easy=['up','down','left','right'], all=['up','down','left','right','shake','still'];
-    this.cues=[]; this.quizzes=[]; const total=118; let last=null; const tq=[1,2,3,4,5].map(k=>total*k/6.2); const qlen=Math.max(8*this.beat,10);
-    let step=2; const nextStep=()=>Math.random()<0.4?1:2;
-    for(let b=8;b*this.beat+this.song.offset<total-2;b+=step){ const t=b*this.beat+this.song.offset; step=t<total*0.15?2:nextStep();
-      if(tq.length&&t>=tq[0]){ this.quizzes.push({t,end:t+qlen,q:nextQuiz(),ans:{},done:false,shown:false}); tq.shift(); b+=Math.ceil((qlen+3.5)/this.beat); continue; }
-      const pool=t<total*0.2?easy:all; let m; do{ m=pick(pool); }while(m===last); last=m; this.cues.push({t,key:m,done:false,sent:false,w:this.beat*0.5*1000}); }
-    if(this.cues.length) this.cues[this.cues.length-1].key='still';
-    this.step2=step; setupDouble(this); this.dur=total/this.rate; uiAll({mode:'dance'}); },
-  mv(k){ return MOVES.find(m=>m.key===k); },
+    this.beat=60/this.song.bpm; this.pts={}; this.combo={}; this.maxc={}; this.cnt={}; this.fb={}; this.lane={};
+    joined().forEach(c=>{ this.pts[c]=0; this.combo[c]=0; this.maxc[c]=0; this.cnt[c]={PERFECT:0,GOOD:0,MISS:0}; });
+    const total=this.total, tq=[total*0.34,total*0.68], qlen=10; this.notes=[]; this.quizzes=[];
+    let step=2; const pairs=[['L','R'],['U','D'],['L','U'],['D','R'],['L','D'],['U','R']]; let last=null;
+    for(let b=8;b*this.beat+this.song.offset<total-3;b+=step){ const t=b*this.beat+this.song.offset; step=t<total*0.15?2:(Math.random()<0.4?1:2);
+      if(tq.length&&t>=tq[0]){ this.quizzes.push({t,end:t+qlen,q:nextQuiz(),ans:{},done:false,shown:false}); tq.shift(); b+=Math.ceil((qlen+4)/this.beat); continue; }
+      let keys; if(t>total*0.15&&step===2&&Math.random()<0.2) keys=pick(pairs); else { let k; do{ k=pick(PUMP_KEYS); }while(k===last); last=k; keys=[k]; }
+      this.notes.push({t,keys,hit:{},res:{}}); }
+    setupDouble(this); this.dur=total/this.rate; uiAll({mode:'pump'}); },
   pauseAudio(p){ if(this.audio){ if(p) this.audio.pause(); else this.audio.play().catch(()=>{}); } },
   stop(){ if(this.audio){ this.audio.pause(); this.audio=null; } duckers=[]; },
-  onBtn(ci,b){ if(P[ci].kb) this.kbT[ci].push({t:performance.now(),b}); const dq=this.curQuiz; if(dq&&dq.ans[ci]==null&&P[ci].kb&&({L:0,U:1,D:2,R:3}[b]!=null)) this.answerDQ(ci,{L:0,U:1,D:2,R:3}[b]); },
-  onAns(ci,i){ if(this.curQuiz&&this.curQuiz.ans[ci]==null) this.answerDQ(ci,i); },
-  answerDQ(ci,i){ const dq=this.curQuiz; dq.ans[ci]=i; SFX.tick(); ui(ci,{mode:'dance',quiz:{q:dq.q.q,opts:dq.q.o.map(l=>({label:l})),picked:i}}); },
-  kbHit(ci,key,tc){ const ks=this.kbT[ci].filter(k=>Math.abs(k.t-tc)<750); const want={up:'U',down:'D',left:'L',right:'R'}[key];
-    if(key==='still') return ks.length===0?tc:null; if(key==='shake') return ks.length>=2?ks[0].t:null; const k=ks.find(k=>k.b===want); return k?k.t:null; },
+  songTimeOf(perfT){ const now=performance.now(); return this.audio.currentTime-(now-perfT)/1000*this.rate; },
+  judge(ci,res){ this.cnt[ci][res]++; if(res==='MISS'){ this.combo[ci]=0; } else { this.combo[ci]++; this.maxc[ci]=Math.max(this.maxc[ci],this.combo[ci]); this.pts[ci]+=res==='PERFECT'?2:1; if(this.combo[ci]%10===0) this.pts[ci]+=2; }
+    this.fb[ci]={j:res,t:0.9}; send(ci,{t:'judge',j:res,c:this.combo[ci]}); },
+  onBtn(ci,b){ const dq=this.curQuiz; if(dq){ if(P[ci].kb&&({L:0,U:1,D:2,R:3}[b]!=null)) this.answerDQ(ci,{L:0,U:1,D:2,R:3}[b]); return; }
+    if(!this.audio||!PUMP_KEYS.includes(b)) return; this.lane[b]=0.15;
+    const st=this.songTimeOf(P[ci].pressT||performance.now()); const W2=0.22*this.rate;
+    let best=null,bd=1e9; for(const n of this.notes){ if(n.res[ci]||!n.keys.includes(b)||(n.hit[ci]&&n.hit[ci][b]!=null)) continue; const d=Math.abs(n.t-st); if(d<bd&&d<=W2){ bd=d; best=n; } if(n.t>st+W2) break; }
+    if(!best) return; (best.hit[ci]=best.hit[ci]||{})[b]=bd;
+    if(best.keys.every(k=>best.hit[ci][k]!=null)){ const worst=Math.max(...best.keys.map(k=>best.hit[ci][k])); best.res[ci]=worst<=0.1*this.rate?'PERFECT':'GOOD'; this.judge(ci,best.res[ci]); } },
+  onAns(ci,i){ if(this.curQuiz) this.answerDQ(ci,i); },
+  answerDQ(ci,i){ const dq=this.curQuiz; if(!dq||dq.done||dq.fast) return; dq.ans[ci]=i; SFX.tick(); ui(ci,{mode:'pump',quiz:{q:dq.q.q,opts:dq.q.o.map(l=>({label:l})),picked:i}}); },
   update(dt){
     if(!this.audio) return;
-    const at=this.audio.currentTime, now=performance.now(); this.el=at; updateDouble(this);
-    const toPerf=t=>now-(at-t)/this.rate*1000;
-    for(const c of this.cues){
-      if(!c.sent&&at>=c.t-this.beat*0.9){ c.sent=true; const m=this.mv(c.key); for(const ci of joined()) send(ci,{t:'cue',arrow:m.arrow,name:m.name}); }
-      if(!c.done&&at>=c.t+0.75*this.rate){ c.done=true; const tc=toPerf(c.t);
-        for(const ci of joined()){ const win=Math.min(450,c.w); const hit=P[ci].kb?this.kbHit(ci,c.key,tc):detectMove(c.key,P[ci].mot,tc-win,tc+win+150);
-          let pts=0,label='놓쳤어요'; if(hit!=null){ if(Math.abs(hit-tc)<=Math.min(300,win*0.65)){pts=2;label='딱 맞음!';} else {pts=1;label='좋아요!';} }
-          if(pts) this.pts[ci]+=addStar(ci,pts); this.fb[ci]={label,t:1.2,pts}; } } }
+    const at=this.audio.currentTime; this.el=at; updateDouble(this);
+    for(const k in this.lane) this.lane[k]-=dt;
+    for(const n of this.notes){ if(n.t+0.25*this.rate>at) break; for(const ci of joined()) if(!n.res[ci]){ n.res[ci]='MISS'; this.judge(ci,'MISS'); } }
     this.curQuiz=null;
-    for(const q of this.quizzes){ if(at>=q.t&&at<q.end){ this.curQuiz=q; if(!q.shown){ q.shown=true; speak(q.q.q); uiAll(ci=>({mode:'dance',quiz:{q:q.q.q,opts:q.q.o.map(l=>({label:l})),picked:null}})); } }
+    for(const q of this.quizzes){ if(at>=q.t&&at<q.end){ this.curQuiz=q; if(!q.shown){ q.shown=true; speak(q.q.q); uiAll(ci=>({mode:'pump',quiz:{q:q.q.q,opts:q.q.o.map(l=>({label:l})),picked:null}})); } }
       if(this.curQuiz===q&&!q.fast&&joined().every(c=>q.ans[c]!=null)){ q.fast=1; q.end=Math.min(q.end,at+0.6); }
-      if(!q.done&&at>=q.end){ q.done=true; const right=joined().filter(c=>q.ans[c]===q.q.a); right.forEach(c=>{ this.pts[c]+=addStar(c,3,null,null,true); }); right.length?SFX.ok():SFX.bad(); padResult(joined(),right); this.reveal={t:3,right,q}; uiAll({mode:'dance'}); } }
+      if(!q.done&&at>=q.end){ q.done=true; const right=joined().filter(c=>q.ans[c]===q.q.a); right.forEach(c=>{ addStar(c,3,null,null,true); }); right.length?SFX.ok():SFX.bad(); padResult(joined(),right); this.reveal={t:3,right,q}; uiAll({mode:'pump'}); } }
     if(this.reveal){ this.reveal.t-=dt; if(this.reveal.t<=0) this.reveal=null; }
     for(const ci in this.fb) this.fb[ci].t-=dt;
-    if(this.ended||at>=118){ this.stop(); endGame(this,'예수님 앞 공연',rankBy(this.pts),Object.fromEntries(joined().map(c=>[c,'공연 점수 '+this.pts[c]]))); }
+    if(this.audio&&at>this.total-2) this.audio.volume=Math.max(0,this.audio._base*(this.total-at)/2);
+    if(this.ended||at>=this.total){ this.stop(); for(const c of joined()) addStar(c,Math.round(this.pts[c]/4),null,null,true);
+      endGame(this,'예수님 앞 공연',rankBy(this.pts),Object.fromEntries(joined().map(c=>[c,'점수 '+this.pts[c]+' · 최고 '+this.maxc[c]+' COMBO']))); }
   },
   draw(){
-    drawStable(this.el,1); ctx.fillStyle='rgba(10,10,30,.45)'; ctx.fillRect(0,0,W,H);
-    const sp=ctx.createRadialGradient(W/2,470,30,W/2,470,330); sp.addColorStop(0,'rgba(255,245,215,.95)'); sp.addColorStop(0.7,'rgba(255,230,170,.55)'); sp.addColorStop(1,'rgba(255,230,170,0)'); ctx.fillStyle=sp; ctx.beginPath(); ctx.ellipse(W/2,470,420,300,0,0,7); ctx.fill();
-    const at=this.el, ahead=this.beat*8;
-    // 다가오는 동작 줄
-    panel(30,62,W-60,118,'rgba(0,0,0,.55)',24); const jx=130;
-    ctx.beginPath(); ctx.arc(jx,121,48,0,7); ctx.strokeStyle='#ffe66b'; ctx.lineWidth=6; ctx.stroke();
-    for(const c of this.cues){ const d=c.t-at; if(d<-0.5||d>ahead) continue; const x=jx+d/ahead*(W-220); const near=Math.abs(d)<0.35; const m=this.mv(c.key);
-      ctx.beginPath(); ctx.arc(x,121,near?50:42,0,7); ctx.fillStyle=near?'#ffe66b':'rgba(255,255,255,.9)'; ctx.fill(); drawPicto(x,150,0.3,c.key,1,at,'#3a1010'); }
-    // 가운데 춤 선생님
-    let cur=this.cues.find(c=>c.t>=at-0.2); const q=this.curQuiz;
-    if(q){ panel(140,200,W-280,140,'rgba(255,250,235,.97)',22); wrap(q.q.q,W-340,30).slice(0,2).forEach((l,i)=>txt(l,W/2,240+i*36,30,'#3a1010','center',false)); txt('📖 '+(q.q.ref||''),W/2,312,20,'#8a5a2a','center',false);
-      q.q.o.forEach((o,i)=>{ const x=W/2+(i%2?20:-560), y=370+Math.floor(i/2)*100; panel(x,y,540,84,'rgba(255,255,255,.93)',18); const fs=o.length>22?22:28; wrap(o,500,fs).slice(0,2).forEach((l,k,A)=>txt(l,x+270,y+42+(k-(A.length-1)/2)*(fs+4),fs,'#1d1d3a','center',false)); });
-      txt('📱 폰에서 답을 골라요 ('+Object.keys(q.ans).length+'/'+joined().length+')',W/2,620,32,'#fff');
-      const r=clamp(1-(at-q.t)/(q.end-q.t),0,1); rr(W/2-260,660,520,12,6); ctx.fillStyle='#555'; ctx.fill(); rr(W/2-260,660,520*r,12,6); ctx.fillStyle='#2ecc71'; ctx.fill(); }
-    else if(cur){ const d=cur.t-at; const amt=1; const m=this.mv(cur.key);
-      drawPicto(W/2,650,1.7,cur.key,amt,at,'#1a1030'); txt(m.arrow,W/2-260,380,110,'#ffe66b'); txt(m.name,W/2+260,360,56,'#ffe66b'); txt(m.how,W/2+260,425,26,'#fff'); }
-    const js=joined();
-    if(this.reveal){ ctx.fillStyle='rgba(10,10,30,.9)'; ctx.fillRect(0,0,W,H); { const ans=this.reveal.q.q.o[this.reveal.q.q.a]; txt('정답: '+ans,W/2,200,ans.length>20?36:50,'#ffe66b'); }
+    drawStable(this.el,1); ctx.fillStyle='rgba(8,8,24,.62)'; ctx.fillRect(0,0,W,H);
+    const at=this.el, LX=W/2-150, TY=150, PX=430/this.rate;   // 1초에 430px 올라옴
+    // 가운데 화살표 길
+    ctx.fillStyle='rgba(0,0,0,.45)'; rr(LX-60,70,420,H-80,24); ctx.fill();
+    PUMP_KEYS.forEach((k,i)=>{ const x=LX+i*100; if((this.lane[k]||0)>0){ ctx.fillStyle=PUMP_COL[k]+'55'; ctx.fillRect(x-48,80,96,H-100); } drawPumpArrow(x,TY,1,k,false,false); });
+    for(const n of this.notes){ const y=TY+(n.t-at)*PX; if(y>H+60) break; if(y<TY-80) continue;
+      const done=joined().length&&joined().every(c=>n.res[c]&&n.res[c]!=='MISS'); if(done&&y<TY+10) continue;
+      if(n.keys.length>1){ ctx.strokeStyle='rgba(255,255,255,.6)'; ctx.lineWidth=6; const xs=n.keys.map(k=>LX+PUMP_KEYS.indexOf(k)*100); ctx.beginPath(); ctx.moveTo(Math.min(...xs),y); ctx.lineTo(Math.max(...xs),y); ctx.stroke(); }
+      n.keys.forEach(k=>drawPumpArrow(LX+PUMP_KEYS.indexOf(k)*100,y,0.95,k,true,Math.abs(y-TY)<40)); }
+    // 양옆 플레이어 점수판
+    const js=joined(); js.forEach((ci,k)=>{ const left=k<3, x=left?20:W-360, y=90+(left?k:k-3)*200; panel(x,y,340,180,'rgba(0,0,0,.55)',20);
+      drawChar(ci,x+70,y+165,130,'idle',at); txt(CHARS[ci].name,x+215,y+30,24,CHARS[ci].color); txt(String(this.pts[ci]),x+215,y+75,44,'#fff');
+      txt(this.combo[ci]>1?this.combo[ci]+' COMBO':'',x+215,y+118,24,'#ffe66b');
+      const f=this.fb[ci]; if(f&&f.t>0){ ctx.globalAlpha=clamp(f.t*1.6,0,1); const sc=1+Math.max(0,f.t-0.7)*1.5; ctx.save(); ctx.translate(x+215,y+156); ctx.scale(sc,sc); txt(f.j,0,0,30,{PERFECT:'#7ff3ff',GOOD:'#ffe66b',MISS:'#ff8a8a'}[f.j]); ctx.restore(); ctx.globalAlpha=1; } });
+    // 퀴즈
+    const q=this.curQuiz;
+    if(q){ ctx.fillStyle='rgba(8,8,24,.88)'; ctx.fillRect(0,0,W,H); panel(140,90,W-280,140,'rgba(255,250,235,.97)',22); wrap(q.q.q,W-340,30).slice(0,2).forEach((l,i)=>txt(l,W/2,130+i*36,30,'#3a1010','center',false)); txt('📖 '+(q.q.ref||''),W/2,202,20,'#8a5a2a','center',false);
+      q.q.o.forEach((o,i)=>{ const x=W/2+(i%2?20:-560), y=260+Math.floor(i/2)*100; panel(x,y,540,84,'rgba(255,255,255,.93)',18); const fs=o.length>22?22:28; wrap(o,500,fs).slice(0,2).forEach((l,k,A)=>txt(l,x+270,y+42+(k-(A.length-1)/2)*(fs+4),fs,'#1d1d3a','center',false)); });
+      txt('📱 폰에서 답을 골라요 ('+Object.keys(q.ans).length+'/'+joined().length+')',W/2,500,32,'#fff');
+      const r=clamp(1-(at-q.t)/(q.end-q.t),0,1); rr(W/2-260,540,520,12,6); ctx.fillStyle='#555'; ctx.fill(); rr(W/2-260,540,520*r,12,6); ctx.fillStyle='#2ecc71'; ctx.fill(); }
+    if(this.reveal){ ctx.fillStyle='rgba(10,10,30,.92)'; ctx.fillRect(0,0,W,H); { const ans=this.reveal.q.q.o[this.reveal.q.q.a]; txt('정답: '+ans,W/2,200,ans.length>20?36:50,'#ffe66b'); }
       js.forEach((ci,k)=>{ const x=W/2+(k-(js.length-1)/2)*220; const ok=this.reveal.right.includes(ci); drawChar(ci,x,640,170,ok?'perform:ok':'perform:bad',at); nameTag(ci,x,656,18); txt(ok?'⭕':'❌',x,360,120,ok?'#2a6ad8':'#d8322a'); }); }
-    else js.forEach((ci,k)=>{ const f=this.fb[ci]; if(f&&f.t>0){ ctx.globalAlpha=clamp(f.t,0,1); txt(CHARS[ci].name+' '+f.label,140,260+k*40,24,f.pts>=2?'#7cff9b':f.pts?'#ffe66b':'#ff8a8a','left'); ctx.globalAlpha=1; } });
-    js.forEach((ci,k)=>txt(CHARS[ci].name+' '+this.pts[ci],W-140,230+k*34,22,CHARS[ci].color,'left'));
-    txt('🎵 '+this.song.title+(this.rate!==1?' ×'+this.rate:''),W/2,40,22,'#fff'); scoreBar(); drawDouble();
+    const pr=clamp(at/this.total,0,1); rr(W/2-200,52,400,8,4); ctx.fillStyle='rgba(255,255,255,.25)'; ctx.fill(); rr(W/2-200,52,400*pr,8,4); ctx.fillStyle='#ffe66b'; ctx.fill();
+    txt('🎵 '+this.song.title+(this.rate!==1?' ×'+this.rate:''),W/2,32,22,'#fff'); drawDouble();
   }
 };

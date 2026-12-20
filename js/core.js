@@ -32,7 +32,7 @@ const IMG={};
 function loadImg(key,src){ const im=new Image(); im.onload=()=>IMG[key]=im; im.src=src; }
 CHARS.forEach((c,i)=>{ loadImg('idle'+i,'assets/chars/'+c.file+'.png'); if(c.sprites) for(const k in SHEETS) loadImg('s'+i+'_'+k,c.sprites+SHEETS[k].file+'?v=40'); });
 ['title','intro','map','ski','desert','herod','maze','stage'].forEach(k=>loadImg('bg_'+k,'assets/bg/'+k+'.jpg?v=40'));
-['props_01','props_02','props_03'].forEach(k=>loadImg(k,'assets/props/'+k+'.png?v=40'));
+['props_01','props_02','props_03'].forEach(k=>loadImg(k,'assets/props/'+k+'.png?v=46'));
 // 배경 그림 (없으면 밤하늘)
 function drawBg(k,oy=0){ const im=IMG['bg_'+k]; if(!im){ nightSky(); return false; } if(!oy){ ctx.drawImage(im,0,0,W,H); return true; }
   const y=((oy%H)+H)%H; ctx.drawImage(im,0,y,W,H); ctx.drawImage(im,0,y-H,W,H); return true; }
@@ -125,13 +125,13 @@ function joined(){ return players().map(p=>p.ci); }
 function joinAllowed(){ return [Lobby,MapScene].includes(scene)||paused; }
 function getConn(pid){ if(!conns[pid]) conns[pid]={pid,open:true,last:performance.now(),via:null,dc:null,send(o){ if(this.dc&&this.dc.open){ try{ this.dc.send(o); return; }catch(e){} } const c=this.via||mqs.find(Boolean); if(c) c.publish('xg/'+room+'/p/'+pid,JSON.stringify(o)); }}; return conns[pid]; }
 let peer=null;
-function startPeer(){ if(typeof Peer==='undefined') return; try{ peer=new Peer('xgparty-'+room); peer.on('connection',dc=>{ dc.on('data',m=>{ if(!m||!m.pid) return; const conn=getConn(m.pid); conn.dc=dc; conn.last=performance.now(); if(m.t==='ping') return; onMsg(conn,m); }); dc.on('close',()=>{ for(const k in conns) if(conns[k].dc===dc) conns[k].dc=null; }); }); peer.on('error',()=>{}); }catch(e){} }
+function startPeer(){ if(typeof Peer==='undefined') return; try{ peer=new Peer('xgparty-'+room); peer.on('connection',dc=>{ dc.on('data',m=>{ if(!m||!m.pid) return; const conn=getConn(m.pid); conn.dc=dc; conn.last=performance.now(); clockSample(conn,m); if(m.t==='ping') return; onMsg(conn,m); }); dc.on('close',()=>{ for(const k in conns) if(conns[k].dc===dc) conns[k].dc=null; }); }); peer.on('error',()=>{}); }catch(e){} }
 function startNet(){ startPeer(); if(typeof mqtt==='undefined'){ netStatus='인터넷 연결이 없어 폰을 쓸 수 없어요 (키보드로는 가능)'; return; } netStatus='서버에 연결하는 중…'; BROKERS.forEach((u,i)=>connectBroker(i));
   setTimeout(()=>{ if(!netOk) netStatus='서버에 연결하지 못했어요. 인터넷을 확인하고 새로고침 해 주세요'; },9000); }
 function connectBroker(i){
   let c; try{ c=mqtt.connect(BROKERS[i],{clientId:'xgh_'+room+'_'+i+'_'+Math.random().toString(16).slice(2,6),clean:true,connectTimeout:8000,reconnectPeriod:4000}); }catch(e){ return; }
   c.on('connect',()=>{ if(!mqs[i]){ mqs[i]=c; netOk++; } c.subscribe('xg/'+room+'/h'); netStatus='폰으로 QR을 찍거나 주소에 들어와 방 번호를 넣어요'; if(!qrImg) makeQR(); });
-  c.on('message',(t,buf)=>{ let m; try{ m=JSON.parse(buf.toString()); }catch(e){ return; } if(!m.pid) return; const conn=getConn(m.pid); conn.via=c; conn.last=performance.now(); if(m.t==='ping') return; onMsg(conn,m); });
+  c.on('message',(t,buf)=>{ let m; try{ m=JSON.parse(buf.toString()); }catch(e){ return; } if(!m.pid) return; const conn=getConn(m.pid); conn.via=c; conn.last=performance.now(); clockSample(conn,m); if(m.t==='ping') return; onMsg(conn,m); });
 }
 function isOnline(p){ return p.kb||(p.conn&&performance.now()-p.conn.last<9000); }
 function send(ci,o){ const p=P[ci]; if(p&&p.conn&&p.conn.open) p.conn.send(o); }
@@ -142,6 +142,8 @@ function lobbyUI(conn,you=null){ if(conn&&conn.open) conn.send({t:'ui',mode:'lob
 function refreshLobby(){ for(const c of pending) lobbyUI(c); if(joinAllowed()) for(const ci of joined()) if(!P[ci].kb&&[Lobby,MapScene].includes(scene)) lobbyUI(P[ci].conn,ci); }
 function sendStars(ci){ if(P[ci]) send(ci,{t:'stars',v:P[ci].stars}); }
 function vib(ci,ms){ send(ci,{t:'vib',ms}); }
+// 폰 시계 ↔ TV 시계 맞추기 (가장 빨리 도착한 메시지 기준)
+function clockSample(conn,m){ if(typeof m.ts!=='number') return; const d=performance.now()-m.ts; conn.ds=(conn.ds||[]); conn.ds.push(d); if(conn.ds.length>40) conn.ds.shift(); conn.dmin=Math.min(...conn.ds); }
 function onMsg(conn,m){
   if(m.t==='hello'){
     const ex=players().find(p=>p.pid===m.pid);
@@ -160,7 +162,7 @@ function onMsg(conn,m){
     pending=pending.filter(c=>c!==conn); refreshLobby(); lobbyUI(conn,i); sendStars(i); return;
   }
   const p=players().find(p=>p.conn===conn); if(!p) return;
-  if(m.t==='btn'){ p.input[m.b]=!!m.d; if(m.d&&scene.onBtn) scene.onBtn(p.ci,m.b); }
+  if(m.t==='btn'){ p.input[m.b]=!!m.d; p.pressT=(typeof m.ts==='number'&&conn.dmin!=null)?Math.min(performance.now(),m.ts+conn.dmin):performance.now(); if(m.d&&scene.onBtn) scene.onBtn(p.ci,m.b); }
   if(m.t==='ans'){ if(activeQuiz) activeQuiz.answer(p.ci,m.i); else if(scene.onAns) scene.onAns(p.ci,m.i); }
   if(m.t==='tap'){ p.taps++; }
   if(m.t==='level'){ if(scene.onLevel) scene.onLevel(p.ci,m.i); }
@@ -175,7 +177,7 @@ addEventListener('keydown',e=>{
   if(panelOpen()) return;
   if(e.code.startsWith('Arrow')||e.code==='Space') e.preventDefault();
   if(e.repeat) return; keys[e.code]=true; au();
-  for(const p of players()) if(p.kb){ for(const b in KB[p.kb]) if(KB[p.kb][b]===e.code){ p.input[b]=true; p.taps++; kbAnswer(p.ci,b); if(scene.onBtn) scene.onBtn(p.ci,b); } }
+  for(const p of players()) if(p.kb){ for(const b in KB[p.kb]) if(KB[p.kb][b]===e.code){ p.input[b]=true; p.taps++; p.pressT=performance.now(); kbAnswer(p.ci,b); if(scene.onBtn) scene.onBtn(p.ci,b); } }
   if(e.code==='KeyF'){ if(!document.fullscreenElement) document.documentElement.requestFullscreen().catch(()=>{}); else document.exitFullscreen(); return; }
   if(e.code==='KeyP'||e.code==='Escape'){ togglePause(); return; }
   if(e.code==='KeyB'){ toggleBgm(); return; }
@@ -248,9 +250,16 @@ function drawFloats(dt){ for(const f of floats){ f.t-=dt; f.y-=40*dt; ctx.global
 let doubleOn=false;
 function addStar(ci,n,x,y,noDouble){ const p=P[ci]; if(!p) return 0; if(n>0&&doubleOn&&!noDouble) n*=2; const before=p.stars; p.stars=Math.max(0,p.stars+n); const d=p.stars-before;
   if(x!=null&&d!==0) floatText((d>0?'+':'')+d+'⭐',x,y,d>0?'#ffe66b':'#ff8a8a'); if(d>0){SFX.star();vib(ci,40);} else if(d<0){vib(ci,160);} sendStars(ci); return d; }
-function scoreBar(extra){ // 화면 위쪽 실시간 순위
-  const list=joined().slice().sort((a,b)=>P[b].stars-P[a].stars); let x=12;
-  for(const ci of list){ ctx.font='bold 16px '+FONT; const w=Math.max(150,Math.max(ctx.measureText('⭐ '+P[ci].stars+(extra?extra(ci):'')).width,ctx.measureText(CHARS[ci].name).width)+66); panel(x,8,w,44,'rgba(0,0,0,.5)',14); drawChar(ci,x+24,50,40,'idle',0); txt(CHARS[ci].name,x+50,24,15,CHARS[ci].color,'left'); txt('⭐ '+P[ci].stars+(extra?extra(ci):''),x+50,42,16,'#ffe66b','left'); x+=w+8; }
+function scoreBar(extra){ // 화면 위쪽 실시간 순위 — 가운데 시간(⏱)과 오른쪽 버튼을 피해서 배치
+  const list=joined().slice().sort((a,b)=>P[b].stars-P[a].stars); if(!list.length) return;
+  ctx.font='bold 16px '+FONT;
+  const ws=list.map(ci=>Math.max(130,Math.max(ctx.measureText('⭐ '+P[ci].stars+(extra?extra(ci):'')).width,ctx.measureText(CHARS[ci].name).width)+66));
+  const areas=[[12,W/2-80],[W/2+80,W-232]], gap=8, avail=(areas[0][1]-areas[0][0])+(areas[1][1]-areas[1][0]);
+  const layout=sc=>{ const pos=[]; let ai=0,x=areas[0][0]; for(const w0 of ws){ const w=w0*sc; if(x+w>areas[ai][1]){ if(ai===1) return null; ai=1; x=areas[1][0]; if(x+w>areas[1][1]) return null; } pos.push(x); x+=w+gap*sc; } return pos; };
+  let sc=1, pos=layout(1); while(!pos&&sc>0.4){ sc-=0.05; pos=layout(sc); } if(!pos) pos=layout(sc=0.4)||ws.map((w,k)=>12+k*140);
+  list.forEach((ci,k)=>{ const x=pos[k];
+    ctx.save(); ctx.translate(x,8); ctx.scale(sc,sc); panel(0,0,ws[k],44,'rgba(0,0,0,.5)',14); drawChar(ci,24,42,40,'idle',0); txt(CHARS[ci].name,50,16,15,CHARS[ci].color,'left'); txt('⭐ '+P[ci].stars+(extra?extra(ci):''),50,34,16,'#ffe66b','left'); ctx.restore();
+  });
 }
 function rankBy(scores){ // scores: ci->value (클수록 좋음) → 순위 배열
   return joined().slice().sort((a,b)=>(scores[b]??-1e9)-(scores[a]??-1e9)); }
@@ -262,7 +271,7 @@ function makeQuiz(q,opts={}){
   const kind=opts.kind||(q.ox?'ox':'choice');
   const o={ q, kind, t:0, time:opts.time||S.quizTime, phase:'ask', ans:{}, order:[], reveal:0, onEnd:opts.onEnd, reward:opts.reward,
     who:joined(), choices: kind==='ox'?[{label:'O',em:''},{label:'X',em:''}]:(opts.choices||q.o.map(s=>({label:s,em:''}))),
-    answer(ci,i){ if(this.phase!=='ask'||this.ans[ci]!=null||!this.who.includes(ci)) return; this.ans[ci]=i; this.order.push(ci); SFX.tick(); padUI(ci); if(this.who.every(c=>this.ans[c]!=null)) this.doReveal(); },
+    answer(ci,i){ if(this.phase!=='ask'||!this.who.includes(ci)||this.ans[ci]===i) return; this.ans[ci]=i; this.order=this.order.filter(c=>c!==ci); this.order.push(ci); SFX.tick(); padUI(ci); if(this.who.every(c=>this.ans[c]!=null)) this.doReveal(); },
     doReveal(){ if(this.phase!=='ask') return; this.phase='reveal'; this.reveal=0; const right=this.who.filter(c=>this.ans[c]===this.q.a);
       if(right.length) SFX.ok(); else SFX.bad();
       if(this.reward) this.reward(right,this.order.filter(c=>right.includes(c)));
@@ -272,7 +281,7 @@ function makeQuiz(q,opts={}){
   function padUI(ci){ ui(ci,{mode:'quiz',q:q.q,ox:kind==='ox',opts:o.choices,picked:o.ans[ci]}); }
   if(kind==='pics') o.who.forEach(ci=>ui(ci,{mode:'pics',q:q.q,opts:o.choices,picked:null}));
   else o.who.forEach(padUI);
-  if(kind==='pics') o.answer=function(ci,i){ if(this.phase!=='ask'||this.ans[ci]!=null||!this.who.includes(ci)) return; this.ans[ci]=i; this.order.push(ci); SFX.tick(); ui(ci,{mode:'pics',q:q.q,opts:this.choices,picked:i}); if(this.who.every(c=>this.ans[c]!=null)) this.doReveal(); };
+  if(kind==='pics') o.answer=function(ci,i){ if(this.phase!=='ask'||!this.who.includes(ci)||this.ans[ci]===i) return; this.ans[ci]=i; this.order=this.order.filter(c=>c!==ci); this.order.push(ci); SFX.tick(); ui(ci,{mode:'pics',q:q.q,opts:this.choices,picked:i}); if(this.who.every(c=>this.ans[c]!=null)) this.doReveal(); };
   speak(q.q);
   activeQuiz=o; return o;
 }
@@ -304,7 +313,7 @@ let lastGameAt=0;
 
 // ---------- 로비 ----------
 let qrImg=null;
-const VER='42';
+const VER='46';
 function padBase(){ return location.href.split('?')[0].split('#')[0].replace(/[^/]*$/,'')+'pad.html'; }
 function padURL(){ return padBase()+'?r='+room+'&v='+VER; }
 function makeQR(){ try{ const q=qrcode(0,'M'); q.addData(padURL()); q.make(); const im=new Image(); im.src=q.createDataURL(8,2); qrImg=im; }catch(e){} }
@@ -405,9 +414,9 @@ function drawMapBg(t){
 const GAME_INFO={
   ski:   {title:'설원 산맥 · 스키', how:['📱 ◀ ▶ 버튼으로 좌우 이동','⭐ 별 줍기 · 🎁 선물상자 · 🕯️ 무적','중간에 O문 X문 퀴즈!'], pad:'lr'},
   desert:{title:'실크로드 사막 · 그림 갈래길', how:['📱 ◀ ▶ 로 짐승 피하기','갈래길이 나오면 폰에서 그림 고르기','예수님 탄생과 관련된 길로!'], pad:'lr'},
-  herod: {title:'예루살렘 · 헤롯왕 병사 피하기', how:['📱 폰을 흔들면 달려요','⚠️ 병사가 돌아보면 폰을 가만히!','중간 퀴즈를 맞히면 3초 무적'], pad:'shake'},
+  herod: {title:'예루살렘 · 헤롯왕 병사 피하기', how:['📱 폰을 흔들면 앞으로 달려요','💂 위아래로 다니는 병사를 피해요 (닿으면 뒤로 튕겨요)','퀴즈를 맞히면 슈퍼모드 4초 (병사 통과!)'], pad:'shake'},
   maze:  {title:'베들레헴 · 마굿간 미로', how:['📱 화살표를 누를 때마다 한 칸씩 움직여요','별빛 조각을 모으면 마굿간 문을 열 수 있어요','⭐ 큰 별이나 📖 성경책을 먹으면 병사가 도망가요'], pad:'dpad'},
-  dance: {title:'마굿간 앞 · 예수님 앞 공연', how:['📱 오른손에 폰을 들고 일어서요','동그라미에 그림이 닿을 때 화면의 사람처럼!','퀴즈: 폰에서 O / X 버튼을 눌러요'], pad:'dance'},
+  dance: {title:'마굿간 앞 · 예수님 앞 공연', how:['🎵 아래에서 올라오는 화살표가 위 선에 닿을 때','📱 폰에서 같은 화살표 버튼을 눌러요 (두 개는 동시에!)','PERFECT · GOOD · COMBO로 점수를 모아요'], pad:'pump'},
 };
 let curLevel=2;
 const GameIntro={
