@@ -140,7 +140,7 @@ const HEROD_MSG='폰을 흔들면 앞으로 가요!<br>위아래로 다니는 �
 const Herod={
   enter(){ this.el=0; this.dur=42; this.goal=1110; this.ps={}; this.order=[]; this.quiz=null; const lv=LVF();
     const js=joined(); const n=js.length; const ys=shuffle(js.map((c,k)=>n===1?520:330+k*(320/Math.max(1,n-1)))); js.forEach((ci,k)=>this.ps[ci]={x:80+rand(0,30),y:ys[k],v:0,stun:0,inv:0,star:0,frz:0,fin:false,taps:P[ci].taps,pose:'run',ph:0});
-    const cols=[360,560,760,960]; this.sold=cols.map((x,k)=>({x0:x,x,y:k%2?690:180,dir:k%2?-1:1,wait:0.3+k*0.4,sp:(150+k*10)*lv,zp:rand(0,6),zf:rand(2.2,3.2)}));
+    const cols=[420,680,940]; this.sold=cols.map((x,k)=>({x0:x,x,y:k%2?690:180,dir:k%2?-1:1,wait:0.3+k*0.4,sp:(150+k*10)*lv,zp:rand(0,6),zf:rand(2.2,3.2)}));
     this.quizAt=[7,16,25,34].map(t=>t+rand(-0.5,0.5)); this.qi=0; uiAll({mode:'shake',text:HEROD_MSG}); },
   update(dt){
     if(this.quiz){ if(activeQuiz===this.quiz) this.quiz.update(dt); return; }
@@ -346,7 +346,7 @@ const Dance={   // 펌프 방식 공연 (1분 30초)
       this.notes.push({t,keys,hit:{},res:{}}); }
     setupDouble(this); this.dur=total/this.rate; uiAll({mode:'pump'}); this.chartT=0; },
   sendChart(){ if(!this.audio) return; const hostStart=performance.now()-this.audio.currentTime*1000/this.rate; const notes=this.notes.map(n=>[+n.t.toFixed(3),n.keys.join('')]);
-    for(const ci of joined()){ const c=P[ci].conn; if(!c||c.dmin==null) continue; send(ci,{t:'chart',start:hostStart-c.dmin,rate:this.rate,notes}); } },
+    for(const ci of joined()){ const c=P[ci].conn; if(!c) continue; send(ci,{t:'chart',hstart:hostStart,start:c.dmin!=null?hostStart-c.dmin:null,rate:this.rate,notes}); } },
   pauseAudio(p){ if(this.audio){ if(p) this.audio.pause(); else this.audio.play().catch(()=>{}); } },
   stop(){ if(this.audio){ this.audio.pause(); this.audio=null; } duckers=[]; },
   songTimeOf(perfT){ const now=performance.now(); return this.audio.currentTime-(now-perfT)/1000*this.rate; },

@@ -125,13 +125,13 @@ function joined(){ return players().map(p=>p.ci); }
 function joinAllowed(){ return [Lobby,MapScene].includes(scene)||paused; }
 function getConn(pid){ if(!conns[pid]) conns[pid]={pid,open:true,last:performance.now(),via:null,dc:null,send(o){ if(this.dc&&this.dc.open){ try{ this.dc.send(o); return; }catch(e){} } const c=this.via||mqs.find(Boolean); if(c) c.publish('xg/'+room+'/p/'+pid,JSON.stringify(o)); }}; return conns[pid]; }
 let peer=null;
-function startPeer(){ if(typeof Peer==='undefined') return; try{ peer=new Peer('xgparty-'+room); peer.on('connection',dc=>{ dc.on('data',m=>{ if(!m||!m.pid) return; const conn=getConn(m.pid); conn.dc=dc; conn.last=performance.now(); clockSample(conn,m); if(m.t==='ping') return; onMsg(conn,m); }); dc.on('close',()=>{ for(const k in conns) if(conns[k].dc===dc) conns[k].dc=null; }); }); peer.on('error',()=>{}); }catch(e){} }
+function startPeer(){ if(typeof Peer==='undefined') return; try{ peer=new Peer('xgparty-'+room); peer.on('connection',dc=>{ dc.on('data',m=>{ if(!m||!m.pid) return; const conn=getConn(m.pid); conn.dc=dc; conn.last=performance.now(); clockSample(conn,m); if(m.t==='ping'){ conn.send({t:'pong',ts:m.ts,ht:performance.now()}); return; } onMsg(conn,m); }); dc.on('close',()=>{ for(const k in conns) if(conns[k].dc===dc) conns[k].dc=null; }); }); peer.on('error',()=>{}); }catch(e){} }
 function startNet(){ startPeer(); if(typeof mqtt==='undefined'){ netStatus='인터넷 연결이 없어 폰을 쓸 수 없어요 (키보드로는 가능)'; return; } netStatus='서버에 연결하는 중…'; BROKERS.forEach((u,i)=>connectBroker(i));
   setTimeout(()=>{ if(!netOk) netStatus='서버에 연결하지 못했어요. 인터넷을 확인하고 새로고침 해 주세요'; },9000); }
 function connectBroker(i){
   let c; try{ c=mqtt.connect(BROKERS[i],{clientId:'xgh_'+room+'_'+i+'_'+Math.random().toString(16).slice(2,6),clean:true,connectTimeout:8000,reconnectPeriod:4000}); }catch(e){ return; }
   c.on('connect',()=>{ if(!mqs[i]){ mqs[i]=c; netOk++; } c.subscribe('xg/'+room+'/h'); netStatus='폰으로 QR을 찍거나 주소에 들어와 방 번호를 넣어요'; if(!qrImg) makeQR(); });
-  c.on('message',(t,buf)=>{ let m; try{ m=JSON.parse(buf.toString()); }catch(e){ return; } if(!m.pid) return; const conn=getConn(m.pid); conn.via=c; conn.last=performance.now(); clockSample(conn,m); if(m.t==='ping') return; onMsg(conn,m); });
+  c.on('message',(t,buf)=>{ let m; try{ m=JSON.parse(buf.toString()); }catch(e){ return; } if(!m.pid) return; const conn=getConn(m.pid); conn.via=c; conn.last=performance.now(); clockSample(conn,m); if(m.t==='ping'){ conn.send({t:'pong',ts:m.ts,ht:performance.now()}); return; } onMsg(conn,m); });
 }
 function isOnline(p){ return p.kb||(p.conn&&performance.now()-p.conn.last<9000); }
 function send(ci,o){ const p=P[ci]; if(p&&p.conn&&p.conn.open) p.conn.send(o); }
@@ -162,7 +162,7 @@ function onMsg(conn,m){
     pending=pending.filter(c=>c!==conn); refreshLobby(); lobbyUI(conn,i); sendStars(i); return;
   }
   const p=players().find(p=>p.conn===conn); if(!p) return;
-  if(m.t==='btn'){ p.input[m.b]=!!m.d; p.pressT=(typeof m.ts==='number'&&conn.dmin!=null)?Math.min(performance.now(),m.ts+conn.dmin):performance.now(); if(m.d&&scene.onBtn) scene.onBtn(p.ci,m.b); }
+  if(m.t==='btn'){ p.input[m.b]=!!m.d; p.pressT=typeof m.hts==='number'?Math.min(performance.now(),m.hts):((typeof m.ts==='number'&&conn.dmin!=null)?Math.min(performance.now(),m.ts+conn.dmin):performance.now()); if(m.d&&scene.onBtn) scene.onBtn(p.ci,m.b); }
   if(m.t==='ans'){ if(activeQuiz) activeQuiz.answer(p.ci,m.i); else if(scene.onAns) scene.onAns(p.ci,m.i); }
   if(m.t==='tap'){ p.taps++; }
   if(m.t==='level'){ if(scene.onLevel) scene.onLevel(p.ci,m.i); }
@@ -313,7 +313,7 @@ let lastGameAt=0;
 
 // ---------- 로비 ----------
 let qrImg=null;
-const VER='49';
+const VER='51';
 function padBase(){ return location.href.split('?')[0].split('#')[0].replace(/[^/]*$/,'')+'pad.html'; }
 function padURL(){ return padBase()+'?r='+room+'&v='+VER; }
 function makeQR(){ try{ const q=qrcode(0,'M'); q.addData(padURL()); q.make(); const im=new Image(); im.src=q.createDataURL(8,2); qrImg=im; }catch(e){} }
@@ -393,16 +393,14 @@ const MapScene={
     STOPS.forEach((s,i)=>{ const done=i<=journey; const cur=i===journey; ctx.beginPath(); ctx.arc(s.x,s.y,cur?34:28,0,7); ctx.fillStyle=done?'#ffe66b':'#fff'; ctx.fill(); ctx.lineWidth=5; ctx.strokeStyle='#7a1f1f'; ctx.stroke();
       const hov=i>0&&this.hitStop(mouse.x,mouse.y)===i; if(hov){ ctx.save(); ctx.shadowColor='#ffe66b'; ctx.shadowBlur=30; ctx.beginPath(); ctx.arc(s.x,s.y,42,0,7); ctx.fillStyle='rgba(255,230,107,.6)'; ctx.fill(); ctx.restore(); }
       emoji(['🏠','⛷️','🐫','👑','🏘️','⭐'][i],s.x,s.y+2,30); panel(s.x-80,s.y+40,160,52,hov?'rgba(122,31,31,.85)':'rgba(0,0,0,.55)',14); txt(s.name,s.x,s.y+58,20,'#fff'); txt(s.sub,s.x,s.y+80,15,'#ffe66b'); if(i>0) txt(String(i),s.x+30,s.y-30,20,'#fff'); });
-    txt('👆 장소를 누르면 그 게임을 바로 해요 (숫자키 1~5)',W/2,H-104,20,'#fff');
     // 캐릭터 무리
     let pos; if(this.walk){ const a=STOPS[this.walk.from], b=STOPS[this.walk.to], e=this.walk.t; pos={x:a.x+(b.x-a.x)*e,y:a.y+(b.y-a.y)*e}; } else pos=STOPS[journey];
     const js=joined(); js.forEach((ci,k)=>drawChar(ci,pos.x-((js.length-1)*26)/2+k*26,pos.y-30,70,this.walk&&this.walk.t<1?'run':'idle',this.t+k,this.walk&&STOPS[this.walk.to].x<STOPS[this.walk.from].x));
     // 순위표
     const ry=H-80-joined().length*52; panel(W-300,ry,280,60+joined().length*52,'rgba(255,250,235,.95)',20); txt('🏆 지금 순위',W-160,ry+30,24,'#7a1f1f','center',false);
     rankBy(Object.fromEntries(joined().map(c=>[c,P[c].stars]))).forEach((ci,k)=>{ const y=ry+75+k*52; txt((k+1)+'',W-275,y,22,'#a8242b','center',false); drawChar(ci,W-235,y+22,46,'idle',0); txt(CHARS[ci].name,W-205,y,22,'#222','left',false); txt('⭐ '+P[ci].stars,W-40,y,22,'#b8860b','right',false); });
-    if(S.mapMode==='free') txt('가고 싶은 지점을 클릭하거나 숫자 1~5 (E = 엔딩)',W/2,680,22,'#fff');
-    else if(this.walk&&this.walk.t>=1) txt('다음 지점: '+STOPS[this.walk.to].name+' · '+Math.ceil(this.auto)+'초 뒤 출발',W/2,610,24,'#fff');
-    if(pending.length) txt('📱 새로 들어온 사람은 폰에서 캐릭터를 골라요',W/2,30,20,'#7cff9b');
+    if(!paused){ panel(W/2-290,12,580,38,'rgba(0,0,0,.5)',14); txt('👆 장소를 누르면 그 게임을 바로 해요 (숫자키 1~5 · E = 엔딩)',W/2,31,19,'#fff'); }
+    if(pending.length&&!paused) txt('📱 새로 들어온 사람은 폰에서 캐릭터를 골라요',W/2,70,20,'#7cff9b');
   }
 };
 function drawMapBg(t){

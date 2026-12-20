@@ -57,6 +57,8 @@ button:active,button.on{transform:translateY(4px);box-shadow:0 2px 0 rgba(0,0,0,
 const room=(new URLSearchParams(location.search).get('r')||'').toUpperCase();
 const main=document.getElementById('main');
 let lastCue=null;
+// TV 시계 맞추기 (왕복 시간의 절반을 빼는 방식) — 가장 빠른 왕복 기준
+let syncOff=null, syncS=[];
 // 펌프: 폰에서 바로 판정 표시 (TV와 같은 계산, 폰 시계 기준)
 let chart=null;
 function localJudge(b){ if(!chart) return; const st=(performance.now()-chart.start)/1000*chart.rate, W2=0.22*chart.rate; let best=-1,bd=1e9;
@@ -72,8 +74,9 @@ let conn=null, myChar=null, ui=null, motionOn=false, lastMotion=0, motBuf=[];
 let pid=localStorage.getItem('xmas_pid'); if(!pid){pid=Math.random().toString(36).slice(2,10);localStorage.setItem('xmas_pid',pid);}
 const savedChar=localStorage.getItem('xmas_char_'+room);
 let dc=null;
-function send(o){ o.pid=pid; o.ts=Math.round(performance.now()); if(dc&&dc.open){ try{ dc.send(o); return; }catch(e){} } if(conn&&conn.open) conn.send(o); }
-function tryDirect(){ if(typeof Peer==='undefined'||dc) return; try{ const pr=new Peer(); pr.on('open',()=>{ const d=pr.connect('xgparty-'+room,{reliable:true}); d.on('open',()=>{ dc=d; d.send({t:'ping',pid}); const b=document.getElementById('net'); if(b) b.textContent='⚡ 직접 연결'; }); d.on('data',m=>{ gotUI=true; onData(m); }); d.on('close',()=>{ dc=null; const b=document.getElementById('net'); if(b) b.textContent='📡 중계 연결'; setTimeout(tryDirect,3000); }); }); pr.on('error',()=>{}); }catch(e){} }
+function send(o){ o.pid=pid; const now=performance.now(); o.ts=Math.round(now); if(syncOff!=null) o.hts=Math.round(now+syncOff); if(dc&&dc.open){ try{ dc.send(o); return; }catch(e){} } if(conn&&conn.open) conn.send(o); }
+function netMsg(t){ const b=document.getElementById('net'); if(b&&!(dc&&dc.open)) b.textContent=t; }
+function tryDirect(){ if(typeof Peer==='undefined'){ netMsg('📡 중계 연결 (직접 연결 모듈 못 불러옴)'); return; } if(dc) return; setTimeout(()=>{ if(!(dc&&dc.open)) netMsg('📡 중계 연결 (직접 연결 응답 없음)'); },10000); try{ const pr=new Peer(); pr.on('open',()=>{ const d=pr.connect('xgparty-'+room,{reliable:true}); d.on('open',()=>{ dc=d; d.send({t:'ping',pid}); const b=document.getElementById('net'); if(b) b.textContent='⚡ 직접 연결'; }); d.on('data',m=>{ gotUI=true; onData(m); }); d.on('error',e=>netMsg('📡 중계 연결 (직접 연결 실패: '+(e&&e.type||'오류')+')')); d.on('close',()=>{ dc=null; netMsg('📡 중계 연결'); setTimeout(tryDirect,3000); }); }); pr.on('error',e=>netMsg('📡 중계 연결 ('+({'peer-unavailable':'TV 찾기 실패','network':'연결 서버 응답 없음','server-error':'연결 서버 오류','browser-incompatible':'브라우저 미지원'}[e&&e.type]||('직접 연결 실패: '+(e&&e.type||'오류')))+')')); }catch(e){ netMsg('📡 중계 연결 (직접 연결 오류)'); } }
 function vib(ms){ try{navigator.vibrate&&navigator.vibrate(ms);}catch(e){} }
 let wakeLock=null; async function keepAwake(){ try{ wakeLock=await navigator.wakeLock.request('screen'); }catch(e){} }
 document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') keepAwake(); });
@@ -90,7 +93,7 @@ function connect(){
   if(!room){ roomForm(); return; }
   if(typeof mqtt==='undefined'){ main.innerHTML='<div class="msg">인터넷 연결을 확인해 주세요.</div><button style="padding:16px 30px;font-size:22px" onclick="location.reload()">다시 연결</button>'; return; }
   tryBroker();
-  setInterval(()=>send({t:'ping'}),3000);
+  let pc=0; setInterval(()=>{ pc++; if(pc<25||pc%2===0) send({t:'ping'}); },1000);
 }
 function tryBroker(){
   if(client){ try{client.end(true);}catch(e){} }
@@ -109,7 +112,8 @@ function onData(m){
   if(m.t==='ui'){ ui=m; render(); }
   if(m.t==='stars'){ document.getElementById('stars').textContent='⭐ '+m.v; }
   if(m.t==='vib'){ vib(m.ms||80); }
-  if(m.t==='chart'){ chart=m; chart.done={}; }
+  if(m.t==='pong'){ const now=performance.now(), rtt=now-m.ts; if(rtt>=0&&rtt<3000){ syncS.push({rtt,off:m.ht+rtt/2-now}); if(syncS.length>15) syncS.shift(); syncOff=syncS.reduce((a,b)=>b.rtt<a.rtt?b:a).off; } return; }
+  if(m.t==='chart'){ const st=syncOff!=null&&m.hstart!=null?m.hstart-syncOff:m.start; if(st==null) return; chart=m; chart.start=st; chart.done={}; }
   if(m.t==='judge'&&chart&&m.j!=='MISS'){ return; }
   if(m.t==='judge'){ const j=document.getElementById('judge'); if(j){ j.textContent=m.j+(m.c>1?'  '+m.c+' COMBO':''); j.style.color={PERFECT:'#7ff3ff',GOOD:'#ffe66b',MISS:'#ff8a8a'}[m.j]||'#fff'; } }
   if(m.t==='sfx'){ m.ok?dingdong():ddaeng(); }
