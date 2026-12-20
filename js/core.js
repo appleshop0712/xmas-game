@@ -313,7 +313,7 @@ let lastGameAt=0;
 
 // ---------- 로비 ----------
 let qrImg=null;
-const VER='46';
+const VER='48';
 function padBase(){ return location.href.split('?')[0].split('#')[0].replace(/[^/]*$/,'')+'pad.html'; }
 function padURL(){ return padBase()+'?r='+room+'&v='+VER; }
 function makeQR(){ try{ const q=qrcode(0,'M'); q.addData(padURL()); q.make(); const im=new Image(); im.src=q.createDataURL(8,2); qrImg=im; }catch(e){} }
@@ -382,14 +382,18 @@ const MapScene={
   next(){ if(this.walk&&this.walk.t<1) { this.walk.t=1; return; } if(journey>=STOPS.length-1){ stopBgm(); go(Ending); return; } if(this.walk){ journey=this.walk.to; this.walk=null; } go(GameIntro,STOPS[journey].id); },
   update(dt){ this.t+=dt; if(this.walk&&this.walk.t<1){ this.walk.t=Math.min(1,this.walk.t+dt/2.4); if(Math.floor(this.t*4)!==Math.floor((this.t-dt)*4)) SFX.step(); if(this.walk.t>=1){ this.auto=4; } }
     if(this.auto>0){ this.auto-=dt; if(this.auto<=0) this.next(); } },
-  key(k){ if(k==='Enter'||k==='Space') this.next(); if(S.mapMode==='free'){ const n=['Digit1','Digit2','Digit3','Digit4','Digit5'].indexOf(k); if(n>=0){ journey=n+1; go(GameIntro,STOPS[n+1].id);} if(k==='KeyE'){ stopBgm(); go(Ending);} } },
-  click(x,y){ if(S.mapMode==='free') STOPS.forEach((s,i)=>{ if(i>0&&Math.hypot(x-s.x,y-s.y)<50){ journey=i; go(GameIntro,s.id);} }); },
+  key(k){ if(k==='Enter'||k==='Space') this.next(); const n=['Digit1','Digit2','Digit3','Digit4','Digit5'].indexOf(k); if(n>=0) this.pick(n+1); if(k==='KeyE'){ stopBgm(); go(Ending);} },
+  pick(i){ this.walk=null; this.auto=-1; journey=i; SFX.ok(); go(GameIntro,STOPS[i].id); },
+  hitStop(x,y){ return STOPS.findIndex((s,i)=>i>0&&(Math.hypot(x-s.x,y-s.y)<46||(Math.abs(x-s.x)<82&&y>s.y+36&&y<s.y+96))); },
+  click(x,y){ const i=this.hitStop(x,y); if(i>0) this.pick(i); },
   draw(){
     if(!drawBg('map')) drawMapBg(this.t);
     // 길
-    ctx.save(); ctx.setLineDash([14,12]); ctx.lineWidth=7; ctx.strokeStyle='rgba(122,60,20,.75)'; ctx.beginPath(); STOPS.forEach((s,i)=>i?ctx.lineTo(s.x,s.y):ctx.moveTo(s.x,s.y)); ctx.stroke(); ctx.restore();
+    if(!IMG.bg_map){ ctx.save(); ctx.setLineDash([14,12]); ctx.lineWidth=7; ctx.strokeStyle='rgba(122,60,20,.75)'; ctx.beginPath(); STOPS.forEach((s,i)=>i?ctx.lineTo(s.x,s.y):ctx.moveTo(s.x,s.y)); ctx.stroke(); ctx.restore(); }
     STOPS.forEach((s,i)=>{ const done=i<=journey; const cur=i===journey; ctx.beginPath(); ctx.arc(s.x,s.y,cur?34:28,0,7); ctx.fillStyle=done?'#ffe66b':'#fff'; ctx.fill(); ctx.lineWidth=5; ctx.strokeStyle='#7a1f1f'; ctx.stroke();
-      emoji(['🏠','⛷️','🐫','👑','🏘️','⭐'][i],s.x,s.y+2,30); panel(s.x-80,s.y+40,160,52,'rgba(0,0,0,.55)',14); txt(s.name,s.x,s.y+58,20,'#fff'); txt(s.sub,s.x,s.y+80,15,'#ffe66b'); if(S.mapMode==='free'&&i>0) txt(String(i),s.x+30,s.y-30,20,'#fff'); });
+      const hov=i>0&&this.hitStop(mouse.x,mouse.y)===i; if(hov){ ctx.save(); ctx.shadowColor='#ffe66b'; ctx.shadowBlur=30; ctx.beginPath(); ctx.arc(s.x,s.y,42,0,7); ctx.fillStyle='rgba(255,230,107,.6)'; ctx.fill(); ctx.restore(); }
+      emoji(['🏠','⛷️','🐫','👑','🏘️','⭐'][i],s.x,s.y+2,30); panel(s.x-80,s.y+40,160,52,hov?'rgba(122,31,31,.85)':'rgba(0,0,0,.55)',14); txt(s.name,s.x,s.y+58,20,'#fff'); txt(s.sub,s.x,s.y+80,15,'#ffe66b'); if(i>0) txt(String(i),s.x+30,s.y-30,20,'#fff'); });
+    txt('👆 장소를 누르면 그 게임을 바로 해요 (숫자키 1~5)',W/2,H-104,20,'#fff');
     // 캐릭터 무리
     let pos; if(this.walk){ const a=STOPS[this.walk.from], b=STOPS[this.walk.to], e=this.walk.t; pos={x:a.x+(b.x-a.x)*e,y:a.y+(b.y-a.y)*e}; } else pos=STOPS[journey];
     const js=joined(); js.forEach((ci,k)=>drawChar(ci,pos.x-((js.length-1)*26)/2+k*26,pos.y-30,70,this.walk&&this.walk.t<1?'run':'idle',this.t+k,this.walk&&STOPS[this.walk.to].x<STOPS[this.walk.from].x));

@@ -140,25 +140,25 @@ const HEROD_MSG='폰을 흔들면 앞으로 가요!<br>위아래로 다니는 �
 const Herod={
   enter(){ this.el=0; this.dur=42; this.goal=1110; this.ps={}; this.order=[]; this.quiz=null; const lv=LVF();
     const js=joined(); const n=js.length; const ys=shuffle(js.map((c,k)=>n===1?520:330+k*(320/Math.max(1,n-1)))); js.forEach((ci,k)=>this.ps[ci]={x:80+rand(0,30),y:ys[k],v:0,stun:0,inv:0,star:0,frz:0,fin:false,taps:P[ci].taps,pose:'run',ph:0});
-    const cols=[400,660,920]; this.sold=cols.map((x,k)=>({x,y:180,dir:1,wait:0.4+k*0.9,sp:(130+k*12)*lv}));
+    const cols=[360,560,760,960]; this.sold=cols.map((x,k)=>({x0:x,x,y:k%2?690:180,dir:k%2?-1:1,wait:0.3+k*0.4,sp:(150+k*10)*lv,zp:rand(0,6),zf:rand(2.2,3.2)}));
     this.quizAt=[7,16,25,34].map(t=>t+rand(-0.5,0.5)); this.qi=0; uiAll({mode:'shake',text:HEROD_MSG}); },
   update(dt){
     if(this.quiz){ if(activeQuiz===this.quiz) this.quiz.update(dt); return; }
     this.el+=dt;
     if(this.qi<this.quizAt.length&&this.el>=this.quizAt[this.qi]){ this.qi++; this.startQuiz(); return; }
     // 병사: 성문(위)에서 나와 아래까지 갔다가 다시 올라가서 잠깐 쉼
-    for(const s of this.sold){ if(s.wait>0){ s.wait-=dt; continue; } s.y+=s.dir*s.sp*dt;
-      if(s.y>=690){ s.y=690; s.dir=-1; } if(s.y<=180&&s.dir<0){ s.y=180; s.dir=1; s.wait=rand(0.5,1.4)/LVF(); } }
+    for(const s of this.sold){ if(s.wait>0){ s.wait-=dt; continue; } s.y+=s.dir*s.sp*dt; s.zp+=dt*s.zf; s.x=s.x0+Math.sin(s.zp)*48;   // 지그재그
+      if(s.y>=690&&s.dir>0){ s.y=690; s.dir=-1; s.wait=rand(0.3,0.8)/LVF(); } if(s.y<=180&&s.dir<0){ s.y=180; s.dir=1; s.wait=rand(0.3,0.8)/LVF(); } }
     for(const ci of joined()){ const p=this.ps[ci]; if(!p||p.fin) continue;
       const taps=P[ci].taps-p.taps; p.taps=P[ci].taps; const m=shakeLevel(ci,300);
       if(p.star>0) p.star-=dt; if(p.inv>0) p.inv-=dt;
       if(p.frz>0){ p.frz-=dt; p.v=0; p.pose='herod:freeze'; continue; }
       if(p.stun>0){ p.stun-=dt; p.v=0; p.pose='herod:knock'; continue; }
       const on=m>2||taps>0;
-      p.v+=taps*16; if(m>2) p.v+=Math.min(m-2,14)*34*dt; p.v*=Math.exp(-(on?2.5:16)*dt); if(p.v<3) p.v=0; p.v=Math.min(p.v,p.star>0?110:80);
+      p.v+=taps*16; if(m>2) p.v+=Math.min(m-2,14)*34*dt; p.v*=Math.exp(-(on?2.5:16)*dt); if(p.v<3) p.v=0; p.v=Math.min(p.v,p.star>0?110:72);
       p.x+=p.v*dt; if(p.v>0) p.ph+=dt*8;
       p.pose=p.v>8?'run':'herod:stop';
-      if(p.star<=0&&p.inv<=0) for(const s of this.sold){ if(s.wait>0&&s.y<=182) continue; if(Math.abs(p.x-s.x)<42&&Math.abs(p.y-s.y)<46){ p.x=Math.max(90,p.x-110); p.v=0; p.stun=0.6; p.inv=1.4; vib(ci,250); SFX.hit(); break; } }
+      if(p.star<=0&&p.inv<=0) for(const s of this.sold){ if(s.wait>0&&s.y<=182) continue; if(Math.abs(p.x-s.x)<50&&Math.abs(p.y-s.y)<46){ p.x=Math.max(90,p.x-170); p.v=0; p.stun=0.9; p.inv=1.2; vib(ci,250); SFX.hit(); break; } }
       if(p.x>=this.goal){ p.x=this.goal; p.fin=true; this.order.push(ci); SFX.ok(); vib(ci,200); } }
     if(joined().every(c=>this.ps[c]?.fin)||this.el>=this.dur){ const rest=joined().filter(c=>!this.order.includes(c)).sort((a,b)=>this.ps[b].x-this.ps[a].x); endGame(this,'헤롯왕 병사 피하기',[...this.order,...rest],Object.fromEntries(joined().map(c=>[c,this.ps[c].fin?'성문 도착!':Math.round((this.ps[c].x-80)/(this.goal-80)*100)+'%']))); }
   },
@@ -168,8 +168,7 @@ const Herod={
     if(!drawBg('herod')){ const g=ctx.createLinearGradient(0,0,0,H); g.addColorStop(0,'#f2a65a'); g.addColorStop(1,'#e2c08a'); ctx.fillStyle=g; ctx.fillRect(0,0,W,H); }
     panel(1120,120,180,44,'rgba(0,0,0,.45)',12); txt('예루살렘 성문',1210,142,22,'#fff');
     // 위쪽 성벽의 작은 성문들
-    for(const s of this.sold){ ctx.fillStyle='#5a3a22'; ctx.beginPath(); ctx.moveTo(s.x-42,184); ctx.lineTo(s.x-42,138); ctx.arc(s.x,138,42,Math.PI,0); ctx.lineTo(s.x+42,184); ctx.fill(); ctx.fillStyle='#1c1008'; ctx.beginPath(); ctx.moveTo(s.x-32,184); ctx.lineTo(s.x-32,140); ctx.arc(s.x,140,32,Math.PI,0); ctx.lineTo(s.x+32,184); ctx.fill();
-      ctx.strokeStyle='rgba(120,60,30,.35)'; ctx.setLineDash([10,10]); ctx.lineWidth=4; ctx.beginPath(); ctx.moveTo(s.x,190); ctx.lineTo(s.x,700); ctx.stroke(); ctx.setLineDash([]); }
+    for(const s of this.sold){ ctx.fillStyle='#5a3a22'; ctx.beginPath(); ctx.moveTo(s.x0-42,184); ctx.lineTo(s.x0-42,138); ctx.arc(s.x0,138,42,Math.PI,0); ctx.lineTo(s.x0+42,184); ctx.fill(); ctx.fillStyle='#1c1008'; ctx.beginPath(); ctx.moveTo(s.x0-32,184); ctx.lineTo(s.x0-32,140); ctx.arc(s.x0,140,32,Math.PI,0); ctx.lineTo(s.x0+32,184); ctx.fill(); }
     const items=[]; for(const s of this.sold) items.push({y:s.y,d:()=>drawSoldier(s.x,s.y,false,s.wait<=0,120)});
     for(const ci of joined()){ const p=this.ps[ci]; if(!p) continue; items.push({y:p.y,d:()=>{
       if(p.star>0){ ctx.save(); ctx.globalAlpha=0.5; ctx.fillStyle=`hsl(${(this.el*400)%360},90%,60%)`; ctx.beginPath(); ctx.arc(p.x,p.y-50,62,0,7); ctx.fill(); ctx.restore(); }
@@ -350,7 +349,7 @@ const Dance={   // 펌프 방식 공연 (1분 30초)
   stop(){ if(this.audio){ this.audio.pause(); this.audio=null; } duckers=[]; },
   songTimeOf(perfT){ const now=performance.now(); return this.audio.currentTime-(now-perfT)/1000*this.rate; },
   judge(ci,res){ this.cnt[ci][res]++; if(res==='MISS'){ this.combo[ci]=0; } else { this.combo[ci]++; this.maxc[ci]=Math.max(this.maxc[ci],this.combo[ci]); this.pts[ci]+=res==='PERFECT'?2:1; if(this.combo[ci]%10===0) this.pts[ci]+=2; }
-    this.fb[ci]={j:res,t:0.9}; send(ci,{t:'judge',j:res,c:this.combo[ci]}); },
+    this.fb[ci]={j:res,t:0.9}; send(ci,{t:'judge',j:res,c:this.combo[ci]}); if(res==='PERFECT'){ this.pf=0.35; } },
   onBtn(ci,b){ const dq=this.curQuiz; if(dq){ if(P[ci].kb&&({L:0,U:1,D:2,R:3}[b]!=null)) this.answerDQ(ci,{L:0,U:1,D:2,R:3}[b]); return; }
     if(!this.audio||!PUMP_KEYS.includes(b)) return; this.lane[b]=0.15;
     const st=this.songTimeOf(P[ci].pressT||performance.now()); const W2=0.22*this.rate;
@@ -362,7 +361,8 @@ const Dance={   // 펌프 방식 공연 (1분 30초)
   update(dt){
     if(!this.audio) return;
     const at=this.audio.currentTime; this.el=at; updateDouble(this);
-    for(const k in this.lane) this.lane[k]-=dt;
+    for(const k in this.lane) this.lane[k]-=dt; this.flash=this.flash||{}; for(const k in this.flash) this.flash[k]-=dt;
+    for(const n of this.notes){ if(n.t>at) break; if(!n.fl){ n.fl=1; n.keys.forEach(k=>this.flash[k]=0.3); } }
     for(const n of this.notes){ if(n.t+0.25*this.rate>at) break; for(const ci of joined()) if(!n.res[ci]){ n.res[ci]='MISS'; this.judge(ci,'MISS'); } }
     this.curQuiz=null;
     for(const q of this.quizzes){ if(at>=q.t&&at<q.end){ this.curQuiz=q; if(!q.shown){ q.shown=true; speak(q.q.q); uiAll(ci=>({mode:'pump',quiz:{q:q.q.q,opts:q.q.o.map(l=>({label:l})),picked:null}})); } }
@@ -379,7 +379,10 @@ const Dance={   // 펌프 방식 공연 (1분 30초)
     const at=this.el, LX=W/2-150, TY=150, PX=430/this.rate;   // 1초에 430px 올라옴
     // 가운데 화살표 길
     ctx.fillStyle='rgba(0,0,0,.45)'; rr(LX-60,70,420,H-80,24); ctx.fill();
-    PUMP_KEYS.forEach((k,i)=>{ const x=LX+i*100; if((this.lane[k]||0)>0){ ctx.fillStyle=PUMP_COL[k]+'55'; ctx.fillRect(x-48,80,96,H-100); } drawPumpArrow(x,TY,1,k,false,false); });
+    ctx.save(); ctx.shadowColor='#ffe66b'; ctx.shadowBlur=18+(this.pf>0?30:0); ctx.fillStyle=this.pf>0?'rgba(255,240,150,.9)':'rgba(255,230,107,.55)'; ctx.fillRect(LX-58,TY-3,416,6); ctx.restore(); if(this.pf>0) this.pf-=1/60;
+    PUMP_KEYS.forEach((k,i)=>{ const x=LX+i*100; if((this.lane[k]||0)>0){ ctx.fillStyle=PUMP_COL[k]+'55'; ctx.fillRect(x-48,80,96,H-100); } const f=Math.max(0,(this.flash&&this.flash[k])||0);
+      if(f>0){ ctx.save(); ctx.globalAlpha=f/0.3; ctx.shadowColor=PUMP_COL[k]; ctx.shadowBlur=40; ctx.beginPath(); ctx.arc(x,TY,56*(1.25-f),0,7); ctx.fillStyle=PUMP_COL[k]+'88'; ctx.fill(); ctx.restore(); drawPumpArrow(x,TY,1.12,k,true,true); }
+      else drawPumpArrow(x,TY,1,k,false,false); });
     for(const n of this.notes){ const y=TY+(n.t-at)*PX; if(y>H+60) break; if(y<TY-80) continue;
       const done=joined().length&&joined().every(c=>n.res[c]&&n.res[c]!=='MISS'); if(done&&y<TY+10) continue;
       if(n.keys.length>1){ ctx.strokeStyle='rgba(255,255,255,.6)'; ctx.lineWidth=6; const xs=n.keys.map(k=>LX+PUMP_KEYS.indexOf(k)*100); ctx.beginPath(); ctx.moveTo(Math.min(...xs),y); ctx.lineTo(Math.max(...xs),y); ctx.stroke(); }
