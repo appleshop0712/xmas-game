@@ -150,12 +150,12 @@ const Herod={
     for(const s of this.sold){ if(s.wait>0){ s.wait-=dt; continue; } s.y+=s.dir*s.sp*dt; s.zp+=dt*s.zf; s.x=s.x0+Math.sin(s.zp)*48;   // 지그재그
       if(s.y>=690&&s.dir>0){ s.y=690; s.dir=-1; s.wait=rand(0.3,0.8)/LVF(); } if(s.y<=180&&s.dir<0){ s.y=180; s.dir=1; s.wait=rand(0.3,0.8)/LVF(); } }
     for(const ci of joined()){ const p=this.ps[ci]; if(!p||p.fin) continue;
-      const taps=P[ci].taps-p.taps; p.taps=P[ci].taps; const m=shakeLevel(ci,300);
+      const taps=P[ci].taps-p.taps; p.taps=P[ci].taps; const m=shakeLevel(ci,160);
       if(p.star>0) p.star-=dt; if(p.inv>0) p.inv-=dt;
       if(p.frz>0){ p.frz-=dt; p.v=0; p.pose='herod:freeze'; continue; }
       if(p.stun>0){ p.stun-=dt; p.v=0; p.pose='herod:knock'; continue; }
       const on=m>2||taps>0;
-      p.v+=taps*16; if(m>2) p.v+=Math.min(m-2,14)*34*dt; p.v*=Math.exp(-(on?2.5:16)*dt); if(p.v<3) p.v=0; p.v=Math.min(p.v,p.star>0?110:72);
+      p.v+=taps*16; if(m>2){ if(p.v<32) p.v=32; p.v+=Math.min(m-2,14)*40*dt; } p.v*=Math.exp(-(on?2.5:10)*dt); if(p.v<3) p.v=0; p.v=Math.min(p.v,p.star>0?110:72);
       p.x+=p.v*dt; if(p.v>0) p.ph+=dt*8;
       p.pose=p.v>8?'run':'herod:stop';
       if(p.star<=0&&p.inv<=0) for(const s of this.sold){ if(s.wait>0&&s.y<=182) continue; if(Math.abs(p.x-s.x)<50&&Math.abs(p.y-s.y)<46){ p.x=Math.max(90,p.x-170); p.v=0; p.stun=0.9; p.inv=1.2; vib(ci,250); SFX.hit(); break; } }
@@ -344,7 +344,9 @@ const Dance={   // 펌프 방식 공연 (1분 30초)
       if(tq.length&&t>=tq[0]){ this.quizzes.push({t,end:t+qlen,q:nextQuiz(),ans:{},done:false,shown:false}); tq.shift(); b+=Math.ceil((qlen+4)/this.beat); continue; }
       let keys; if(t>total*0.15&&step===2&&Math.random()<0.2) keys=pick(pairs); else { let k; do{ k=pick(PUMP_KEYS); }while(k===last); last=k; keys=[k]; }
       this.notes.push({t,keys,hit:{},res:{}}); }
-    setupDouble(this); this.dur=total/this.rate; uiAll({mode:'pump'}); },
+    setupDouble(this); this.dur=total/this.rate; uiAll({mode:'pump'}); this.chartT=0; },
+  sendChart(){ if(!this.audio) return; const hostStart=performance.now()-this.audio.currentTime*1000/this.rate; const notes=this.notes.map(n=>[+n.t.toFixed(3),n.keys.join('')]);
+    for(const ci of joined()){ const c=P[ci].conn; if(!c||c.dmin==null) continue; send(ci,{t:'chart',start:hostStart-c.dmin,rate:this.rate,notes}); } },
   pauseAudio(p){ if(this.audio){ if(p) this.audio.pause(); else this.audio.play().catch(()=>{}); } },
   stop(){ if(this.audio){ this.audio.pause(); this.audio=null; } duckers=[]; },
   songTimeOf(perfT){ const now=performance.now(); return this.audio.currentTime-(now-perfT)/1000*this.rate; },
@@ -361,6 +363,7 @@ const Dance={   // 펌프 방식 공연 (1분 30초)
   update(dt){
     if(!this.audio) return;
     const at=this.audio.currentTime; this.el=at; updateDouble(this);
+    this.chartT-=dt; if(this.chartT<=0&&at>0.2){ this.chartT=6; this.sendChart(); }
     for(const k in this.lane) this.lane[k]-=dt; this.flash=this.flash||{}; for(const k in this.flash) this.flash[k]-=dt;
     for(const n of this.notes){ if(n.t>at) break; if(!n.fl){ n.fl=1; n.keys.forEach(k=>this.flash[k]=0.3); } }
     for(const n of this.notes){ if(n.t+0.25*this.rate>at) break; for(const ci of joined()) if(!n.res[ci]){ n.res[ci]='MISS'; this.judge(ci,'MISS'); } }

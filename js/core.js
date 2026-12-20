@@ -313,7 +313,7 @@ let lastGameAt=0;
 
 // ---------- 로비 ----------
 let qrImg=null;
-const VER='48';
+const VER='49';
 function padBase(){ return location.href.split('?')[0].split('#')[0].replace(/[^/]*$/,'')+'pad.html'; }
 function padURL(){ return padBase()+'?r='+room+'&v='+VER; }
 function makeQR(){ try{ const q=qrcode(0,'M'); q.addData(padURL()); q.make(); const im=new Image(); im.src=q.createDataURL(8,2); qrImg=im; }catch(e){} }
@@ -338,7 +338,7 @@ const Lobby={
     const xs=[560,700,840,980,1120];
     CHARS.forEach((c,i)=>{ const on=!!P[i]; const x=xs[i];
       ctx.save(); if(!on) ctx.globalAlpha=0.3; drawChar(i,x,500,170,on?'common:wave':'idle',this.t); ctx.restore();
-      nameTag(i,x,530,20); txt(on?(P[i].kb?'⌨ 키보드':(isOnline(P[i])?'📱 접속':'📵 끊김')):'대기',x,565,18,on?'#7cff9b':'#99a'); });
+      nameTag(i,x,530,20); txt(on?(P[i].kb?'⌨ 키보드':(isOnline(P[i])?(P[i].conn&&P[i].conn.dc&&P[i].conn.dc.open?'⚡ 직접':'📡 중계'):'📵 끊김')):'대기',x,565,18,on?'#7cff9b':'#99a'); });
     txt(`참가 ${joined().length}명 / 최대 5명`,W/2+260,290,24,'#fff');
     if(this.warn>0) txt('먼저 한 명 이상 들어와야 해요!',W/2+260,330,24,'#ff8a8a');
   }

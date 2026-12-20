@@ -48,7 +48,7 @@ button:active,button.on{transform:translateY(4px);box-shadow:0 2px 0 rgba(0,0,0,
 </style>
 </head>
 <body>
-<div id="top"><img id="meImg" alt=""><div id="me">연결 중…</div><div id="stars"></div></div><div id="net" style="position:fixed;right:10px;bottom:8px;font-size:12px;opacity:.6"></div>
+<div id="top"><img id="meImg" alt=""><div id="me">연결 중…</div><div id="stars"></div></div><div id="net" style="position:fixed;right:10px;bottom:8px;font-size:14px;font-weight:800;opacity:.85">📡 중계 연결</div>
 <div id="main"><div class="msg">준비 중…</div></div>
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
@@ -57,6 +57,12 @@ button:active,button.on{transform:translateY(4px);box-shadow:0 2px 0 rgba(0,0,0,
 const room=(new URLSearchParams(location.search).get('r')||'').toUpperCase();
 const main=document.getElementById('main');
 let lastCue=null;
+// 펌프: 폰에서 바로 판정 표시 (TV와 같은 계산, 폰 시계 기준)
+let chart=null;
+function localJudge(b){ if(!chart) return; const st=(performance.now()-chart.start)/1000*chart.rate, W2=0.22*chart.rate; let best=-1,bd=1e9;
+  chart.notes.forEach((n,i)=>{ if(!n[1].includes(b)||chart.done[i+b]) return; const d=Math.abs(n[0]-st); if(d<bd&&d<=W2){ bd=d; best=i; } });
+  const j=document.getElementById('judge'); if(best<0||!j) return; chart.done[best+b]=1; const r=bd<=0.1*chart.rate?'PERFECT':'GOOD';
+  j.textContent=r; j.style.color=r==='PERFECT'?'#7ff3ff':'#ffe66b'; j.style.transform='scale(1.25)'; setTimeout(()=>{ j.style.transform=''; },120); }
 let AC=null; function ac(){ try{ AC=AC||new (window.AudioContext||window.webkitAudioContext)(); if(AC.state==='suspended') AC.resume(); }catch(e){} return AC; }
 addEventListener('touchstart',ac,{passive:true}); addEventListener('mousedown',ac);
 function note(f,t0,d,type='sine',v=0.35){ const a=ac(); if(!a) return; const o=a.createOscillator(),g=a.createGain(); o.type=type; o.frequency.value=f; g.gain.setValueAtTime(v,a.currentTime+t0); g.gain.exponentialRampToValueAtTime(0.001,a.currentTime+t0+d); o.connect(g).connect(a.destination); o.start(a.currentTime+t0); o.stop(a.currentTime+t0+d+0.05); }
@@ -67,7 +73,7 @@ let pid=localStorage.getItem('xmas_pid'); if(!pid){pid=Math.random().toString(36
 const savedChar=localStorage.getItem('xmas_char_'+room);
 let dc=null;
 function send(o){ o.pid=pid; o.ts=Math.round(performance.now()); if(dc&&dc.open){ try{ dc.send(o); return; }catch(e){} } if(conn&&conn.open) conn.send(o); }
-function tryDirect(){ if(typeof Peer==='undefined'||dc) return; try{ const pr=new Peer(); pr.on('open',()=>{ const d=pr.connect('xgparty-'+room,{reliable:true}); d.on('open',()=>{ dc=d; d.send({t:'ping',pid}); const b=document.getElementById('net'); if(b) b.textContent='⚡ 직접 연결'; }); d.on('data',m=>{ gotUI=true; onData(m); }); d.on('close',()=>{ dc=null; setTimeout(tryDirect,3000); }); }); pr.on('error',()=>{}); }catch(e){} }
+function tryDirect(){ if(typeof Peer==='undefined'||dc) return; try{ const pr=new Peer(); pr.on('open',()=>{ const d=pr.connect('xgparty-'+room,{reliable:true}); d.on('open',()=>{ dc=d; d.send({t:'ping',pid}); const b=document.getElementById('net'); if(b) b.textContent='⚡ 직접 연결'; }); d.on('data',m=>{ gotUI=true; onData(m); }); d.on('close',()=>{ dc=null; const b=document.getElementById('net'); if(b) b.textContent='📡 중계 연결'; setTimeout(tryDirect,3000); }); }); pr.on('error',()=>{}); }catch(e){} }
 function vib(ms){ try{navigator.vibrate&&navigator.vibrate(ms);}catch(e){} }
 let wakeLock=null; async function keepAwake(){ try{ wakeLock=await navigator.wakeLock.request('screen'); }catch(e){} }
 document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') keepAwake(); });
@@ -103,6 +109,8 @@ function onData(m){
   if(m.t==='ui'){ ui=m; render(); }
   if(m.t==='stars'){ document.getElementById('stars').textContent='⭐ '+m.v; }
   if(m.t==='vib'){ vib(m.ms||80); }
+  if(m.t==='chart'){ chart=m; chart.done={}; }
+  if(m.t==='judge'&&chart&&m.j!=='MISS'){ return; }
   if(m.t==='judge'){ const j=document.getElementById('judge'); if(j){ j.textContent=m.j+(m.c>1?'  '+m.c+' COMBO':''); j.style.color={PERFECT:'#7ff3ff',GOOD:'#ffe66b',MISS:'#ff8a8a'}[m.j]||'#fff'; } }
   if(m.t==='sfx'){ m.ok?dingdong():ddaeng(); }
   if(m.t==='cue'){ lastCue=m; const c=document.getElementById('cue'), n=document.getElementById('cueName'); if(c){ c.textContent=m.arrow; n.textContent=m.name; } }
@@ -115,7 +123,7 @@ function header(){
 }
 
 function holdBtn(el,b){
-  const down=e=>{e.preventDefault(); el.classList.add('on'); send({t:'btn',b,d:1}); vib(15);};
+  const down=e=>{e.preventDefault(); el.classList.add('on'); send({t:'btn',b,d:1}); vib(15); if(ui&&ui.mode==='pump'){ note(880,0,0.06,'triangle',0.18); localJudge(b); } };
   const up=e=>{e.preventDefault(); el.classList.remove('on'); send({t:'btn',b,d:0});};
   el.addEventListener('touchstart',down,{passive:false}); el.addEventListener('touchend',up); el.addEventListener('touchcancel',up);
   el.addEventListener('mousedown',down); el.addEventListener('mouseup',up); el.addEventListener('mouseleave',up);
@@ -209,7 +217,7 @@ function onMotion(e){
   const mag=a?Math.hypot(ax,ay,az):Math.abs(Math.hypot(g.x,g.y,g.z)-9.8);
   motBuf.push([+ax.toFixed(1),+ay.toFixed(1),+az.toFixed(1),+(r.alpha||0).toFixed(0),+(r.beta||0).toFixed(0),+(r.gamma||0).toFixed(0),+mag.toFixed(1),Math.round(ori[2])]);
   const now=performance.now();
-  if(now-lastMotion>(dc&&dc.open?60:100)){ lastMotion=now; send({t:'mot',s:motBuf}); const f=document.getElementById('shakeFill'); if(f){ const mm=Math.max(...motBuf.map(v=>v[6])); f.style.width=Math.min(100,mm*9)+'%'; f.style.background=mm>2?'#7cff9b':'#ffb0b0'; } motBuf=[]; }
+  if(now-lastMotion>(dc&&dc.open?40:60)){ lastMotion=now; send({t:'mot',s:motBuf}); const f=document.getElementById('shakeFill'); if(f){ const mm=Math.max(...motBuf.map(v=>v[6])); f.style.width=Math.min(100,mm*9)+'%'; f.style.background=mm>2?'#7cff9b':'#ffb0b0'; } motBuf=[]; }
 }
 connect();
 </script>
