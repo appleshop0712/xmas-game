@@ -29,7 +29,7 @@ button:active,button.on{transform:translateY(4px);box-shadow:0 2px 0 rgba(0,0,0,
 .opts{display:flex;flex-direction:column;gap:12px;width:100%}
 .opts button{min-height:64px;font-size:21px;padding:12px;text-align:left;display:flex;align-items:center;gap:12px}
 .opts button .em{font-size:34px}
-.opts button.sel{background:#ffe66b}
+.opts button.sel,.ox button.sel{background:#ffe66b;outline:5px solid #fff}
 .ox button{height:40vh;font-size:110px}
 .chars{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;width:100%}
 .chars button{padding:8px 4px;font-size:17px;display:flex;flex-direction:column;align-items:center;gap:4px;border:4px solid transparent}
@@ -38,6 +38,10 @@ button:active,button.on{transform:translateY(4px);box-shadow:0 2px 0 rgba(0,0,0,
 .pics{display:grid;grid-template-columns:1fr;gap:12px;width:100%}
 .pics button{min-height:22vh;font-size:22px;display:flex;align-items:center;gap:14px;padding:12px 18px}
 .pics button .em{font-size:64px}
+.pump{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;width:100%;flex:1;min-height:45vh}
+.pump button{font-size:64px;border-radius:20px;touch-action:none}
+#pL{background:#ff9ec7}#pD{background:#8fd0ff}#pU{background:#9ff0a8}#pR{background:#ffe08a}
+.pump button.on{filter:brightness(1.25);transform:scale(.96)}
 #shakeMeter{width:80%;height:26px;background:rgba(255,255,255,.2);border-radius:13px;overflow:hidden}
 #shakeFill{height:100%;width:0;background:#7cff9b}
 .hint{font-size:15px;opacity:.75;text-align:center}
@@ -48,7 +52,7 @@ button:active,button.on{transform:translateY(4px);box-shadow:0 2px 0 rgba(0,0,0,
 <div id="main"><div class="msg">준비 중…</div></div>
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="js/common.js?v=42"></script>
+<script src="js/common.js?v=44"></script>
 <script>
 const room=(new URLSearchParams(location.search).get('r')||'').toUpperCase();
 const main=document.getElementById('main');
@@ -62,7 +66,7 @@ let conn=null, myChar=null, ui=null, motionOn=false, lastMotion=0, motBuf=[];
 let pid=localStorage.getItem('xmas_pid'); if(!pid){pid=Math.random().toString(36).slice(2,10);localStorage.setItem('xmas_pid',pid);}
 const savedChar=localStorage.getItem('xmas_char_'+room);
 let dc=null;
-function send(o){ o.pid=pid; if(dc&&dc.open){ try{ dc.send(o); return; }catch(e){} } if(conn&&conn.open) conn.send(o); }
+function send(o){ o.pid=pid; o.ts=Math.round(performance.now()); if(dc&&dc.open){ try{ dc.send(o); return; }catch(e){} } if(conn&&conn.open) conn.send(o); }
 function tryDirect(){ if(typeof Peer==='undefined'||dc) return; try{ const pr=new Peer(); pr.on('open',()=>{ const d=pr.connect('xgparty-'+room,{reliable:true}); d.on('open',()=>{ dc=d; d.send({t:'ping',pid}); const b=document.getElementById('net'); if(b) b.textContent='⚡ 직접 연결'; }); d.on('data',m=>{ gotUI=true; onData(m); }); d.on('close',()=>{ dc=null; setTimeout(tryDirect,3000); }); }); pr.on('error',()=>{}); }catch(e){} }
 function vib(ms){ try{navigator.vibrate&&navigator.vibrate(ms);}catch(e){} }
 let wakeLock=null; async function keepAwake(){ try{ wakeLock=await navigator.wakeLock.request('screen'); }catch(e){} }
@@ -99,6 +103,7 @@ function onData(m){
   if(m.t==='ui'){ ui=m; render(); }
   if(m.t==='stars'){ document.getElementById('stars').textContent='⭐ '+m.v; }
   if(m.t==='vib'){ vib(m.ms||80); }
+  if(m.t==='judge'){ const j=document.getElementById('judge'); if(j){ j.textContent=m.j+(m.c>1?'  '+m.c+' COMBO':''); j.style.color={PERFECT:'#7ff3ff',GOOD:'#ffe66b',MISS:'#ff8a8a'}[m.j]||'#fff'; } }
   if(m.t==='sfx'){ m.ok?dingdong():ddaeng(); }
   if(m.t==='cue'){ lastCue=m; const c=document.getElementById('cue'), n=document.getElementById('cueName'); if(c){ c.textContent=m.arrow; n.textContent=m.name; } }
 }
@@ -148,7 +153,8 @@ function render(){
   }
   else if(m==='shake'){
     motionOn=true;
-    main.innerHTML='<div class="big">📳 흔들어요!</div><div class="msg">'+(ui.text||'폰을 흔들면 달려요.<br>병사가 보면 가만히!')+'</div><div id="shakeMeter"><div id="shakeFill"></div></div><button id="tapRun" style="width:80%;height:22vh;font-size:26px">센서가 안 되면 여기를 연타</button>';
+    main.innerHTML='<div class="big">📳 흔들어요!</div><div class="msg">'+(ui.text||'폰을 흔들면 달려요')+'</div><div id="shakeMeter"><div id="shakeFill"></div></div>'+(sensorOk?'':'<button id="sensor2" style="width:80%;padding:16px;font-size:22px;background:#ffe66b">📳 센서 켜기 (먼저 눌러요)</button>')+'<button id="tapRun" style="width:80%;height:18vh;font-size:24px">센서가 안 되면 여기를 연타</button>';
+    const s2=document.getElementById('sensor2'); if(s2) s2.onclick=async()=>{ await askSensor(); s2.remove(); };
     document.getElementById('tapRun').addEventListener('touchstart',e=>{e.preventDefault();send({t:'tap'});},{passive:false});
     document.getElementById('tapRun').addEventListener('mousedown',()=>send({t:'tap'}));
   }
@@ -157,10 +163,15 @@ function render(){
     main.innerHTML=ui.quiz?quizHTML(ui.quiz):'<div class="big">💃 오른손에 폰을 들고</div><div id="cue" style="font-size:110px;line-height:1">'+(lastCue?lastCue.arrow:'🎵')+'</div><div id="cueName" class="big">'+(lastCue?lastCue.name:'TV를 보고 따라 해요!')+'</div><div id="shakeMeter"><div id="shakeFill"></div></div>';
     bindQuiz();
   }
+  else if(m==='pump'){
+    if(ui.quiz){ main.innerHTML=quizHTML(ui.quiz); bindQuiz(); }
+    else { main.innerHTML='<div class="msg" id="judge" style="min-height:40px">화살표가 위 선에 닿을 때 눌러요!</div><div class="pump"><button id="pL">←</button><button id="pD">↓</button><button id="pU">↑</button><button id="pR">→</button></div>';
+      holdBtn(document.getElementById('pL'),'L'); holdBtn(document.getElementById('pD'),'D'); holdBtn(document.getElementById('pU'),'U'); holdBtn(document.getElementById('pR'),'R'); }
+  }
   else if(m==='quiz'){ main.innerHTML=quizHTML(ui); bindQuiz(); }
   else if(m==='pics'){
     let h='<div class="msg">'+(ui.q||'')+'</div><div class="pics">';
-    ui.opts.forEach((o,i)=>h+=`<button data-i="${i}" class="${ui.picked===i?'sel':''}" ${ui.picked!=null?'disabled':''}><span class="em">${o.em}</span>${o.label}</button>`);
+    if(ui.picked!=null) h+='<div class="msg" style="font-size:16px">✔ 골랐어요 · 바꾸려면 다른 답을 눌러요</div>'; ui.opts.forEach((o,i)=>h+=`<button data-i="${i}" class="${ui.picked===i?'sel':''}"><span class="em">${o.em}</span>${o.label}</button>`);
     h+='</div>'; main.innerHTML=h;
     main.querySelectorAll('.pics button').forEach(b=>b.onclick=()=>{ send({t:'ans',i:+b.dataset.i}); vib(30); });
   }
@@ -172,10 +183,10 @@ function render(){
   }
 }
 function quizHTML(q){
-  if(q.picked!=null) return '<div class="msg">✔ 골랐어요!<br>다른 사람을 기다려요</div>';
-  if(q.ox) return '<div class="msg">'+q.q+'</div><div class="grid2 ox"><button data-i="0" style="color:#2a6ad8">O</button><button data-i="1" style="color:#d8322a">X</button></div>';
-  let h='<div class="msg">'+q.q+'</div><div class="opts">';
-  q.opts.forEach((o,i)=>h+=`<button data-i="${i}"><span class="em">${o.em||''}</span>${o.label}</button>`);
+  const tip=q.picked!=null?'<div class="msg" style="font-size:16px">✔ 골랐어요 · 바꾸려면 다른 답을 눌러요</div>':'';
+  if(q.ox) return '<div class="msg">'+q.q+'</div>'+tip+'<div class="grid2 ox"><button data-i="0" class="'+(q.picked===0?'sel':'')+'" style="color:#2a6ad8">O</button><button data-i="1" class="'+(q.picked===1?'sel':'')+'" style="color:#d8322a">X</button></div>';
+  let h='<div class="msg">'+q.q+'</div>'+tip+'<div class="opts">';
+  q.opts.forEach((o,i)=>h+=`<button data-i="${i}" class="${q.picked===i?'sel':''}"><span class="em">${o.em||''}</span>${o.label}</button>`);
   return h+'</div>';
 }
 function bindQuiz(){ main.querySelectorAll('.opts button,.ox button').forEach(b=>b.onclick=()=>{ send({t:'ans',i:+b.dataset.i}); vib(30); }); }
@@ -198,7 +209,7 @@ function onMotion(e){
   const mag=a?Math.hypot(ax,ay,az):Math.abs(Math.hypot(g.x,g.y,g.z)-9.8);
   motBuf.push([+ax.toFixed(1),+ay.toFixed(1),+az.toFixed(1),+(r.alpha||0).toFixed(0),+(r.beta||0).toFixed(0),+(r.gamma||0).toFixed(0),+mag.toFixed(1),Math.round(ori[2])]);
   const now=performance.now();
-  if(now-lastMotion>(dc&&dc.open?60:100)){ lastMotion=now; send({t:'mot',s:motBuf}); const f=document.getElementById('shakeFill'); if(f){ const mm=Math.max(...motBuf.map(v=>v[6])); f.style.width=Math.min(100,mm*6)+'%'; } motBuf=[]; }
+  if(now-lastMotion>(dc&&dc.open?60:100)){ lastMotion=now; send({t:'mot',s:motBuf}); const f=document.getElementById('shakeFill'); if(f){ const mm=Math.max(...motBuf.map(v=>v[6])); f.style.width=Math.min(100,mm*9)+'%'; f.style.background=mm>2?'#7cff9b':'#ffb0b0'; } motBuf=[]; }
 }
 connect();
 </script>
