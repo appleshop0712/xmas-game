@@ -4,7 +4,8 @@ const cv=document.getElementById('c'), ctx=cv.getContext('2d');
 cv.width=W; cv.height=H;
 function fit(){ const s=Math.min(innerWidth/W,innerHeight/H); cv.style.width=W*s+'px'; cv.style.height=H*s+'px'; }
 addEventListener('resize',fit); fit();
-const FONT='"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif';
+const FONT='"NanumSquareGame","Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif';
+try{ ['400','bold','800'].forEach(w=>document.fonts.load(w+' 20px NanumSquareGame')); }catch(e){}
 const rand=(a,b)=>a+Math.random()*(b-a), irand=(a,b)=>Math.floor(rand(a,b+1));
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
@@ -240,14 +241,16 @@ document.getElementById('p_reset').onclick=()=>{ document.querySelectorAll('#sco
 
 /* ===================== 점수 / 공통 연출 ===================== */
 const floats=[];
-function floatText(s,x,y,color='#ffe66b',size=28){ floats.push({s,x,y,color,size,t:1.2}); }
+function floatText(s,x,y,color='#ffe66b',size=28){ if(!/^[+-]\d+⭐$/.test(s)) return;   // 별 숫자만 표시
+  for(const f of floats) if(Math.abs(f.x-x)<70&&Math.abs(f.y-y)<30) y=f.y-32;   // 겹치지 않게 위로 쌓기
+  floats.push({s,x,y,color,size,t:1.2}); }
 function drawFloats(dt){ for(const f of floats){ f.t-=dt; f.y-=40*dt; ctx.globalAlpha=clamp(f.t,0,1); txt(f.s,f.x,f.y,f.size,f.color); } ctx.globalAlpha=1; for(let i=floats.length-1;i>=0;i--) if(floats[i].t<=0) floats.splice(i,1); }
 let doubleOn=false;
 function addStar(ci,n,x,y,noDouble){ const p=P[ci]; if(!p) return 0; if(n>0&&doubleOn&&!noDouble) n*=2; const before=p.stars; p.stars=Math.max(0,p.stars+n); const d=p.stars-before;
   if(x!=null&&d!==0) floatText((d>0?'+':'')+d+'⭐',x,y,d>0?'#ffe66b':'#ff8a8a'); if(d>0){SFX.star();vib(ci,40);} else if(d<0){vib(ci,160);} sendStars(ci); return d; }
 function scoreBar(extra){ // 화면 위쪽 실시간 순위
-  const list=joined().slice().sort((a,b)=>P[b].stars-P[a].stars); const w=150; let x=12;
-  for(const ci of list){ panel(x,8,w,44,'rgba(0,0,0,.5)',14); drawChar(ci,x+24,50,40,'idle',0); txt(CHARS[ci].name,x+50,24,15,CHARS[ci].color,'left'); txt('⭐ '+P[ci].stars+(extra?extra(ci):''),x+50,42,16,'#ffe66b','left'); x+=w+8; }
+  const list=joined().slice().sort((a,b)=>P[b].stars-P[a].stars); let x=12;
+  for(const ci of list){ ctx.font='bold 16px '+FONT; const w=Math.max(150,Math.max(ctx.measureText('⭐ '+P[ci].stars+(extra?extra(ci):'')).width,ctx.measureText(CHARS[ci].name).width)+66); panel(x,8,w,44,'rgba(0,0,0,.5)',14); drawChar(ci,x+24,50,40,'idle',0); txt(CHARS[ci].name,x+50,24,15,CHARS[ci].color,'left'); txt('⭐ '+P[ci].stars+(extra?extra(ci):''),x+50,42,16,'#ffe66b','left'); x+=w+8; }
 }
 function rankBy(scores){ // scores: ci->value (클수록 좋음) → 순위 배열
   return joined().slice().sort((a,b)=>(scores[b]??-1e9)-(scores[a]??-1e9)); }
@@ -301,7 +304,7 @@ let lastGameAt=0;
 
 // ---------- 로비 ----------
 let qrImg=null;
-const VER='40';
+const VER='41';
 function padBase(){ return location.href.split('?')[0].split('#')[0].replace(/[^/]*$/,'')+'pad.html'; }
 function padURL(){ return padBase()+'?r='+room+'&v='+VER; }
 function makeQR(){ try{ const q=qrcode(0,'M'); q.addData(padURL()); q.make(); const im=new Image(); im.src=q.createDataURL(8,2); qrImg=im; }catch(e){} }
