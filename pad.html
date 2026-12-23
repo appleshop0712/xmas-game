@@ -52,7 +52,7 @@ button:active,button.on{transform:translateY(4px);box-shadow:0 2px 0 rgba(0,0,0,
 <div id="main"><div class="msg">준비 중…</div></div>
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="js/common.js?v=44"></script>
+<script src="js/common.js?v=53"></script>
 <script>
 const room=(new URLSearchParams(location.search).get('r')||'').toUpperCase();
 const main=document.getElementById('main');
@@ -61,9 +61,9 @@ let lastCue=null;
 let syncOff=null, syncS=[];
 // 펌프: 폰에서 바로 판정 표시 (TV와 같은 계산, 폰 시계 기준)
 let chart=null;
-function localJudge(b){ if(!chart) return; const st=(performance.now()-chart.start)/1000*chart.rate, W2=0.22*chart.rate; let best=-1,bd=1e9;
+function localJudge(b){ if(!chart) return; const st=(performance.now()-chart.start)/1000*chart.rate, W2=(chart.gw||0.28)*chart.rate; let best=-1,bd=1e9;
   chart.notes.forEach((n,i)=>{ if(!n[1].includes(b)||chart.done[i+b]) return; const d=Math.abs(n[0]-st); if(d<bd&&d<=W2){ bd=d; best=i; } });
-  const j=document.getElementById('judge'); if(best<0||!j) return; chart.done[best+b]=1; const r=bd<=0.1*chart.rate?'PERFECT':'GOOD';
+  const j=document.getElementById('judge'); if(best<0||!j) return; chart.done[best+b]=1; const r=bd<=(chart.pw||0.13)*chart.rate?'PERFECT':'GOOD';
   j.textContent=r; j.style.color=r==='PERFECT'?'#7ff3ff':'#ffe66b'; j.style.transform='scale(1.25)'; setTimeout(()=>{ j.style.transform=''; },120); }
 let AC=null; function ac(){ try{ AC=AC||new (window.AudioContext||window.webkitAudioContext)(); if(AC.state==='suspended') AC.resume(); }catch(e){} return AC; }
 addEventListener('touchstart',ac,{passive:true}); addEventListener('mousedown',ac);
@@ -109,7 +109,7 @@ function tryBroker(){
 }
 
 function onData(m){
-  if(m.t==='ui'){ ui=m; render(); }
+  if(m.t==='ui'){ const k=JSON.stringify(m); if(k===lastUIKey) return; lastUIKey=k; ui=m; render(); }
   if(m.t==='stars'){ document.getElementById('stars').textContent='⭐ '+m.v; }
   if(m.t==='vib'){ vib(m.ms||80); }
   if(m.t==='pong'){ const now=performance.now(), rtt=now-m.ts; if(rtt>=0&&rtt<3000){ syncS.push({rtt,off:m.ht+rtt/2-now}); if(syncS.length>15) syncS.shift(); syncOff=syncS.reduce((a,b)=>b.rtt<a.rtt?b:a).off; } return; }
@@ -201,7 +201,12 @@ function quizHTML(q){
   q.opts.forEach((o,i)=>h+=`<button data-i="${i}" class="${q.picked===i?'sel':''}"><span class="em">${o.em||''}</span>${o.label}</button>`);
   return h+'</div>';
 }
-function bindQuiz(){ main.querySelectorAll('.opts button,.ox button').forEach(b=>b.onclick=()=>{ send({t:'ans',i:+b.dataset.i}); vib(30); }); }
+// 문제가 막 나타났을 때 손가락이 원래 누르던 자리를 실수로 누르지 않도록 0.9초 동안은 답을 받지 않음
+let lastUIKey='', quizShownAt=0, quizKey='';
+function bindQuiz(){ const qt=(main.querySelector('.msg')||{}).textContent||''; if(qt!==quizKey){ quizKey=qt; quizShownAt=performance.now(); }
+  const bs=main.querySelectorAll('.opts button,.ox button'); const wait=900-(performance.now()-quizShownAt);
+  if(wait>0){ bs.forEach(b=>b.style.opacity=.4); setTimeout(()=>bs.forEach(b=>b.style.opacity=''),wait); }
+  bs.forEach(b=>b.onclick=()=>{ if(performance.now()-quizShownAt<900) return; send({t:'ans',i:+b.dataset.i}); vib(30); }); }
 
 // 동작 센서
 let sensorOk=false;

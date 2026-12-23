@@ -137,6 +137,7 @@ function isOnline(p){ return p.kb||(p.conn&&performance.now()-p.conn.last<9000);
 function send(ci,o){ const p=P[ci]; if(p&&p.conn&&p.conn.open) p.conn.send(o); }
 let curUI={};
 function ui(ci,o){ curUI[ci]=o; send(ci,Object.assign({t:'ui',you:ci},o)); }
+setInterval(()=>{ for(const ci of joined()) if(curUI[ci]&&P[ci].conn) send(ci,Object.assign({t:'ui',you:ci},curUI[ci])); },2500);   // 중계에서 빠진 화면 신호 다시 보내기
 function uiAll(fn){ for(const ci of joined()) ui(ci,typeof fn==='function'?fn(ci):fn); }
 function lobbyUI(conn,you=null){ if(conn&&conn.open) conn.send({t:'ui',mode:'lobby',you,taken:joined()}); }
 function refreshLobby(){ for(const c of pending) lobbyUI(c); if(joinAllowed()) for(const ci of joined()) if(!P[ci].kb&&[Lobby,MapScene].includes(scene)) lobbyUI(P[ci].conn,ci); }
@@ -313,7 +314,7 @@ let lastGameAt=0;
 
 // ---------- 로비 ----------
 let qrImg=null;
-const VER='52';
+const VER='53';
 function padBase(){ return location.href.split('?')[0].split('#')[0].replace(/[^/]*$/,'')+'pad.html'; }
 function padURL(){ return padBase()+'?r='+room+'&v='+VER; }
 function makeQR(){ try{ const q=qrcode(0,'M'); q.addData(padURL()); q.make(); const im=new Image(); im.src=q.createDataURL(8,2); qrImg=im; }catch(e){} }

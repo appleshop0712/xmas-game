@@ -138,7 +138,7 @@ const Desert={
 /* ---------- 3. 예루살렘 · 헤롯왕 병사 피하기 ---------- */
 const HEROD_MSG='폰을 흔들면 앞으로 가요!<br>위아래로 다니는 병사를 피해요';
 const Herod={
-  enter(){ this.el=0; this.dur=30; this.goal=1110; this.ps={}; this.order=[]; this.quiz=null; const lv=LVF();
+  enter(){ this.el=0; this.dur=30; this.goal=1110; this.banner=null; this.ps={}; this.order=[]; this.quiz=null; const lv=LVF();
     const js=joined(); const n=js.length; const ys=shuffle(js.map((c,k)=>n===1?520:330+k*(320/Math.max(1,n-1)))); js.forEach((ci,k)=>this.ps[ci]={x:80+rand(0,30),y:ys[k],v:0,stun:0,inv:0,star:0,frz:0,fin:false,taps:P[ci].taps,pose:'run',ph:0,st:null,sn:rand(2,4)});
     const cols=[360,560,760,960]; this.sold=cols.map((x,k)=>({x0:x,x,y:k%2?690:180,dir:k%2?-1:1,wait:0.3+k*0.4,sp:(150+k*10)*lv,zp:rand(0,6),zf:rand(2.2,3.2)}));
     this.quizAt=[5,11,17,23].map(t=>t+rand(-0.5,0.5)); this.qi=0; uiAll({mode:'shake',text:HEROD_MSG}); },
@@ -162,7 +162,8 @@ const Herod={
       // 잠깐 나타나는 별: 거리·시간 랜덤 (먹을 수 있을 때도, 못 먹을 때도 있음)
       if(p.st){ p.st.t-=dt; if(p.x>=p.st.x-22&&p.x<=p.st.x+30){ addStar(ci,1,p.st.x,p.y-120); p.st=null; } else if(p.st.t<=0||p.x>p.st.x+30) p.st=null; }
       else { p.sn-=dt; if(p.sn<=0&&p.x<this.goal-120){ p.sn=rand(3,5.5); const d=rand(65,255); /* 약 50%는 먹을 수 있음 */ p.st={x:Math.min(this.goal-40,p.x+d),t:rand(1.8,3.2),life:0}; p.st.life=p.st.t; } }
-      if(p.x>=this.goal){ p.x=this.goal; p.fin=true; this.order.push(ci); SFX.ok(); vib(ci,200); } }
+      if(p.x>=this.goal){ p.x=this.goal; p.fin=true; p.finT=0; this.order.push(ci); SFX.fanfare(); vib(ci,300); this.banner={t:2.5,s:'🎉 '+this.order.length+'등! '+CHARS[ci].name+' 성문 통과!'}; ui(ci,{mode:'wait',text:'🎉 '+this.order.length+'등으로 성문에 들어갔어요!<br>다른 사람을 기다려요'}); } }
+    for(const ci of joined()){ const p=this.ps[ci]; if(p&&p.fin) p.finT+=dt; } if(this.banner) this.banner.t-=dt;
     if(joined().every(c=>this.ps[c]?.fin)||this.el>=this.dur){ const rest=joined().filter(c=>!this.order.includes(c)).sort((a,b)=>this.ps[b].x-this.ps[a].x); endGame(this,'헤롯왕 병사 피하기',[...this.order,...rest],Object.fromEntries(joined().map(c=>[c,this.ps[c].fin?'성문 도착!':Math.round((this.ps[c].x-80)/(this.goal-80)*100)+'%']))); }
   },
   startQuiz(){ const q=nextQuiz(); this.quiz=makeQuiz(q,{reward:(right)=>{ for(const ci of joined()){ const p=this.ps[ci]; if(!p||p.fin) continue; if(right.includes(ci)) p.star=4; else p.frz=2; } },
@@ -173,13 +174,15 @@ const Herod={
     // 위쪽 성벽의 작은 성문들
     for(const s of this.sold){ ctx.fillStyle='#5a3a22'; ctx.beginPath(); ctx.moveTo(s.x0-42,184); ctx.lineTo(s.x0-42,138); ctx.arc(s.x0,138,42,Math.PI,0); ctx.lineTo(s.x0+42,184); ctx.fill(); ctx.fillStyle='#1c1008'; ctx.beginPath(); ctx.moveTo(s.x0-32,184); ctx.lineTo(s.x0-32,140); ctx.arc(s.x0,140,32,Math.PI,0); ctx.lineTo(s.x0+32,184); ctx.fill(); }
     const items=[]; for(const s of this.sold) items.push({y:s.y,d:()=>drawSoldier(s.x,s.y,false,s.wait<=0,120)});
-    for(const ci of joined()){ const p=this.ps[ci]; if(!p) continue; items.push({y:p.y,d:()=>{
+    for(const ci of joined()){ const p=this.ps[ci]; if(!p) continue; if(p.fin&&p.finT>1.2) continue; items.push({y:p.y,d:()=>{ if(p.fin){ ctx.save(); ctx.globalAlpha=clamp(1-p.finT/1.2,0,1); drawChar(ci,this.goal+Math.min(1,p.finT)*110,p.y,100,'run',this.el); ctx.restore(); return; }
       if(p.star>0){ ctx.save(); ctx.globalAlpha=0.5; ctx.fillStyle=`hsl(${(this.el*400)%360},90%,60%)`; ctx.beginPath(); ctx.arc(p.x,p.y-50,62,0,7); ctx.fill(); ctx.restore(); }
       if(p.st&&!(p.st.t<0.6&&Math.floor(p.st.t*10)%2)){ bigStar(p.st.x,p.y-45,9,0.7); prop('star',p.st.x,p.y-20,46,false,'⭐'); }
       if(p.frz>0){ ctx.fillStyle='rgba(160,220,255,.45)'; rr(p.x-45,p.y-115,90,118,16); ctx.fill(); }
       ctx.save(); if(p.inv>0&&Math.floor(p.inv*10)%2) ctx.globalAlpha=0.4; drawChar(ci,p.x,p.y,100,p.pose,this.el); ctx.restore(); nameTag(ci,p.x,p.y+16,15); if(p.frz>0) emoji('🧊',p.x+40,p.y-110,30); }}); }
     items.sort((a,b)=>a.y-b.y).forEach(o=>o.d());
     txt('📳 흔들어서 앞으로! 병사를 피해요',W/2,H-22,26,'#fff');
+    if(this.order.length){ panel(1110,178,170,40+this.order.length*28,'rgba(0,0,0,.55)',12); txt('🏰 도착',1195,198,20,'#ffe66b'); this.order.forEach((c,k)=>txt((k+1)+'등 '+CHARS[c].name,1195,226+k*28,20,CHARS[c].color)); }
+    if(this.banner&&this.banner.t>0){ ctx.globalAlpha=clamp(this.banner.t,0,1); panel(W/2-300,250,600,70,'rgba(122,31,31,.9)',20); txt(this.banner.s,W/2,285,34,'#ffe66b'); ctx.globalAlpha=1; }
     scoreBar(); drawTimer(this);
     if(this.quiz){ txt('📖 퀴즈! 맞히면 슈퍼모드 4초, 틀리면 2초 가만히',W/2,60,26,'#ffe66b'); drawQuiz(this.quiz,true); }
   }
@@ -330,6 +333,7 @@ function drawPicto(x,y,s,key,amt,t,color='#fff'){
   if(key==='still'&&e>0.5) emoji('💗',0,-98,40);
   ctx.restore();
 }
+const PUMP_PERFECT=0.13, PUMP_GOOD=0.28;   // 판정 범위(초): 앞뒤로 PERFECT ±0.13, GOOD ±0.28
 const PUMP_KEYS=['L','D','U','R'], PUMP_COL={L:'#ff6fae',D:'#3fa9ff',U:'#38d26b',R:'#ffc43d'}, PUMP_ROT={L:-Math.PI/2,D:Math.PI,U:0,R:Math.PI/2};
 function drawPumpArrow(x,y,s,key,fill,glow){ ctx.save(); ctx.translate(x,y); ctx.rotate(PUMP_ROT[key]); ctx.scale(s,s);
   ctx.beginPath(); ctx.moveTo(0,-40); ctx.lineTo(38,0); ctx.lineTo(16,0); ctx.lineTo(16,38); ctx.lineTo(-16,38); ctx.lineTo(-16,0); ctx.lineTo(-38,0); ctx.closePath();
@@ -350,7 +354,7 @@ const Dance={   // 펌프 방식 공연 (1분 30초)
       this.notes.push({t,keys,hit:{},res:{}}); }
     setupDouble(this); this.dur=total/this.rate; uiAll({mode:'pump'}); this.chartT=0; },
   sendChart(){ if(!this.audio) return; const hostStart=performance.now()-this.audio.currentTime*1000/this.rate; const notes=this.notes.map(n=>[+n.t.toFixed(3),n.keys.join('')]);
-    for(const ci of joined()){ const c=P[ci].conn; if(!c) continue; send(ci,{t:'chart',hstart:hostStart,start:c.dmin!=null?hostStart-c.dmin:null,rate:this.rate,notes}); } },
+    for(const ci of joined()){ const c=P[ci].conn; if(!c) continue; send(ci,{t:'chart',hstart:hostStart,start:c.dmin!=null?hostStart-c.dmin:null,rate:this.rate,notes,pw:PUMP_PERFECT,gw:PUMP_GOOD}); } },
   pauseAudio(p){ if(this.audio){ if(p) this.audio.pause(); else this.audio.play().catch(()=>{}); } },
   stop(){ if(this.audio){ this.audio.pause(); this.audio=null; } duckers=[]; },
   songTimeOf(perfT){ const now=performance.now(); return this.audio.currentTime-(now-perfT)/1000*this.rate; },
@@ -358,10 +362,10 @@ const Dance={   // 펌프 방식 공연 (1분 30초)
     this.fb[ci]={j:res,t:0.9}; send(ci,{t:'judge',j:res,c:this.combo[ci]}); if(res==='PERFECT'){ this.pf=0.35; } },
   onBtn(ci,b){ const dq=this.curQuiz; if(dq){ if(P[ci].kb&&({L:0,U:1,D:2,R:3}[b]!=null)) this.answerDQ(ci,{L:0,U:1,D:2,R:3}[b]); return; }
     if(!this.audio||!PUMP_KEYS.includes(b)) return; this.lane[b]=0.15;
-    const st=this.songTimeOf(P[ci].pressT||performance.now()); const W2=0.22*this.rate;
+    const st=this.songTimeOf(P[ci].pressT||performance.now()); const W2=PUMP_GOOD*this.rate;
     let best=null,bd=1e9; for(const n of this.notes){ if(n.res[ci]||!n.keys.includes(b)||(n.hit[ci]&&n.hit[ci][b]!=null)) continue; const d=Math.abs(n.t-st); if(d<bd&&d<=W2){ bd=d; best=n; } if(n.t>st+W2) break; }
     if(!best) return; (best.hit[ci]=best.hit[ci]||{})[b]=bd;
-    if(best.keys.every(k=>best.hit[ci][k]!=null)){ const worst=Math.max(...best.keys.map(k=>best.hit[ci][k])); best.res[ci]=worst<=0.1*this.rate?'PERFECT':'GOOD'; this.judge(ci,best.res[ci]); } },
+    if(best.keys.every(k=>best.hit[ci][k]!=null)){ const worst=Math.max(...best.keys.map(k=>best.hit[ci][k])); best.res[ci]=worst<=PUMP_PERFECT*this.rate?'PERFECT':'GOOD'; this.judge(ci,best.res[ci]); } },
   onAns(ci,i){ if(this.curQuiz) this.answerDQ(ci,i); },
   answerDQ(ci,i){ const dq=this.curQuiz; if(!dq||dq.done||dq.fast) return; dq.ans[ci]=i; SFX.tick(); ui(ci,{mode:'pump',quiz:{q:dq.q.q,opts:dq.q.o.map(l=>({label:l})),picked:i}}); },
   update(dt){
@@ -370,7 +374,7 @@ const Dance={   // 펌프 방식 공연 (1분 30초)
     this.chartT-=dt; if(this.chartT<=0&&at>0.2){ this.chartT=6; this.sendChart(); }
     for(const k in this.lane) this.lane[k]-=dt; this.flash=this.flash||{}; for(const k in this.flash) this.flash[k]-=dt;
     for(const n of this.notes){ if(n.t>at) break; if(!n.fl){ n.fl=1; n.keys.forEach(k=>this.flash[k]=0.3); } }
-    for(const n of this.notes){ if(n.t+0.25*this.rate>at) break; for(const ci of joined()) if(!n.res[ci]){ n.res[ci]='MISS'; this.judge(ci,'MISS'); } }
+    for(const n of this.notes){ if(n.t+(PUMP_GOOD+0.6)*this.rate>at) break; for(const ci of joined()) if(!n.res[ci]){ n.res[ci]='MISS'; this.judge(ci,'MISS'); } }   // 늦게 도착하는 신호를 0.6초 더 기다린 뒤 MISS
     this.curQuiz=null;
     for(const q of this.quizzes){ if(at>=q.t&&at<q.end){ this.curQuiz=q; if(!q.shown){ q.shown=true; speak(q.q.q); uiAll(ci=>({mode:'pump',quiz:{q:q.q.q,opts:q.q.o.map(l=>({label:l})),picked:null}})); } }
       if(this.curQuiz===q&&!q.fast&&joined().every(c=>q.ans[c]!=null)){ q.fast=1; q.end=Math.min(q.end,at+0.6); }
