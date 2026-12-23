@@ -349,7 +349,7 @@ const Dance={   // 펌프 방식 공연 (1분 30초)
     const total=this.total, tq=[total*0.34,total*0.68], qlen=10; this.notes=[]; this.quizzes=[];
     let step=2; const pairs=[['L','R'],['U','D'],['L','U'],['D','R'],['L','D'],['U','R']]; let last=null;
     for(let b=8;b*this.beat+this.song.offset<total-3;b+=step){ const t=b*this.beat+this.song.offset; step=t<total*0.15?2:(Math.random()<0.4?1:2);
-      if(tq.length&&t>=tq[0]){ this.quizzes.push({t,end:t+qlen,q:nextQuiz(),ans:{},done:false,shown:false}); tq.shift(); b+=Math.ceil((qlen+4)/this.beat); continue; }
+      if(tq.length&&t>=tq[0]){ this.quizzes.push({t,end:t+qlen,q:nextQuiz(),ans:{},order:[],done:false,shown:false}); tq.shift(); }
       let keys; if(t>total*0.15&&step===2&&Math.random()<0.2) keys=pick(pairs); else { let k; do{ k=pick(PUMP_KEYS); }while(k===last); last=k; keys=[k]; }
       this.notes.push({t,keys,hit:{},res:{}}); }
     setupDouble(this); this.dur=total/this.rate; uiAll({mode:'pump'}); this.chartT=0; },
@@ -363,22 +363,24 @@ const Dance={   // 펌프 방식 공연 (1분 30초)
   onBtn(ci,b){ const dq=this.curQuiz; if(dq){ if(P[ci].kb&&({L:0,U:1,D:2,R:3}[b]!=null)) this.answerDQ(ci,{L:0,U:1,D:2,R:3}[b]); return; }
     if(!this.audio||!PUMP_KEYS.includes(b)) return; this.lane[b]=0.15;
     const st=this.songTimeOf(P[ci].pressT||performance.now()); const W2=PUMP_GOOD*this.rate;
-    let best=null,bd=1e9; for(const n of this.notes){ if(n.res[ci]||!n.keys.includes(b)||(n.hit[ci]&&n.hit[ci][b]!=null)) continue; const d=Math.abs(n.t-st); if(d<bd&&d<=W2){ bd=d; best=n; } if(n.t>st+W2) break; }
+    let best=null,bd=1e9; for(const n of this.notes){ if(n.skip||n.res[ci]||!n.keys.includes(b)||(n.hit[ci]&&n.hit[ci][b]!=null)) continue; const d=Math.abs(n.t-st); if(d<bd&&d<=W2){ bd=d; best=n; } if(n.t>st+W2) break; }
     if(!best) return; (best.hit[ci]=best.hit[ci]||{})[b]=bd;
     if(best.keys.every(k=>best.hit[ci][k]!=null)){ const worst=Math.max(...best.keys.map(k=>best.hit[ci][k])); best.res[ci]=worst<=PUMP_PERFECT*this.rate?'PERFECT':'GOOD'; this.judge(ci,best.res[ci]); } },
   onAns(ci,i){ if(this.curQuiz) this.answerDQ(ci,i); },
-  answerDQ(ci,i){ const dq=this.curQuiz; if(!dq||dq.done||dq.fast) return; dq.ans[ci]=i; SFX.tick(); ui(ci,{mode:'pump',quiz:{q:dq.q.q,opts:dq.q.o.map(l=>({label:l})),picked:i}}); },
+  answerDQ(ci,i){ const dq=this.curQuiz; if(!dq||dq.done||dq.fast) return; if(dq.ans[ci]===i) return; dq.ans[ci]=i; dq.order=dq.order.filter(c=>c!==ci); dq.order.push(ci); SFX.tick(); ui(ci,{mode:'pump',quiz:{q:dq.q.q,opts:dq.q.o.map(l=>({label:l})),picked:i}}); },
   update(dt){
     if(!this.audio) return;
     const at=this.audio.currentTime; this.el=at; updateDouble(this);
     this.chartT-=dt; if(this.chartT<=0&&at>0.2){ this.chartT=6; this.sendChart(); }
     for(const k in this.lane) this.lane[k]-=dt; this.flash=this.flash||{}; for(const k in this.flash) this.flash[k]-=dt;
-    for(const n of this.notes){ if(n.t>at) break; if(!n.fl){ n.fl=1; n.keys.forEach(k=>this.flash[k]=0.3); } }
-    for(const n of this.notes){ if(n.t+(PUMP_GOOD+0.6)*this.rate>at) break; for(const ci of joined()) if(!n.res[ci]){ n.res[ci]='MISS'; this.judge(ci,'MISS'); } }   // 늦게 도착하는 신호를 0.6초 더 기다린 뒤 MISS
+    for(const n of this.notes){ if(n.t>at) break; if(!n.fl&&!n.skip){ n.fl=1; n.keys.forEach(k=>this.flash[k]=0.3); } }
+    for(const n of this.notes){ if(n.t+(PUMP_GOOD+0.6)*this.rate>at) break; if(n.skip) continue; for(const ci of joined()) if(!n.res[ci]){ n.res[ci]='MISS'; this.judge(ci,'MISS'); } }   // 늦게 도착하는 신호를 0.6초 더 기다린 뒤 MISS
     this.curQuiz=null;
     for(const q of this.quizzes){ if(at>=q.t&&at<q.end){ this.curQuiz=q; if(!q.shown){ q.shown=true; speak(q.q.q); uiAll(ci=>({mode:'pump',quiz:{q:q.q.q,opts:q.q.o.map(l=>({label:l})),picked:null}})); } }
       if(this.curQuiz===q&&!q.fast&&joined().every(c=>q.ans[c]!=null)){ q.fast=1; q.end=Math.min(q.end,at+0.6); }
-      if(!q.done&&at>=q.end){ q.done=true; const right=joined().filter(c=>q.ans[c]===q.q.a); right.forEach(c=>{ addStar(c,3,null,null,true); }); right.length?SFX.ok():SFX.bad(); padResult(joined(),right); this.reveal={t:3,right,q}; uiAll({mode:'pump'}); } }
+      if(!q.done&&at>=q.end){ q.done=true; const right=joined().filter(c=>q.ans[c]===q.q.a); right.forEach(c=>{ addStar(c,3,null,null,true); }); firstBonus(q.order.filter(c=>right.includes(c))[0]); right.length?SFX.ok():SFX.bad(); padResult(joined(),right); this.reveal={t:3,right,q}; uiAll({mode:'pump'}); } }
+    // 문제·정답 화면 동안 나올 화살표는 없앰 → 정답 화면이 사라지면 바로 다음 화살표가 올라옴 (MISS 아님, 콤보 유지)
+    if(this.curQuiz||this.reveal){ const ahead=at+1.5*this.rate; for(const n of this.notes){ if(n.t>ahead) break; if(!n.skip&&joined().some(c=>!n.res[c])) n.skip=true; } }
     if(this.reveal){ this.reveal.t-=dt; if(this.reveal.t<=0) this.reveal=null; }
     for(const ci in this.fb) this.fb[ci].t-=dt;
     if(this.audio&&at>this.total-2) this.audio.volume=Math.max(0,this.audio._base*(this.total-at)/2);
@@ -394,7 +396,7 @@ const Dance={   // 펌프 방식 공연 (1분 30초)
     PUMP_KEYS.forEach((k,i)=>{ const x=LX+i*100; if((this.lane[k]||0)>0){ ctx.fillStyle=PUMP_COL[k]+'55'; ctx.fillRect(x-48,80,96,H-100); } const f=Math.max(0,(this.flash&&this.flash[k])||0);
       if(f>0){ ctx.save(); ctx.globalAlpha=f/0.3; ctx.shadowColor=PUMP_COL[k]; ctx.shadowBlur=40; ctx.beginPath(); ctx.arc(x,TY,56*(1.25-f),0,7); ctx.fillStyle=PUMP_COL[k]+'88'; ctx.fill(); ctx.restore(); drawPumpArrow(x,TY,1.12,k,true,true); }
       else drawPumpArrow(x,TY,1,k,false,false); });
-    for(const n of this.notes){ const y=TY+(n.t-at)*PX; if(y>H+60) break; if(y<TY-80) continue;
+    for(const n of this.notes){ const y=TY+(n.t-at)*PX; if(y>H+60) break; if(y<TY-80||n.skip) continue;
       const done=joined().length&&joined().every(c=>n.res[c]&&n.res[c]!=='MISS'); if(done&&y<TY+10) continue;
       if(n.keys.length>1){ ctx.strokeStyle='rgba(255,255,255,.6)'; ctx.lineWidth=6; const xs=n.keys.map(k=>LX+PUMP_KEYS.indexOf(k)*100); ctx.beginPath(); ctx.moveTo(Math.min(...xs),y); ctx.lineTo(Math.max(...xs),y); ctx.stroke(); }
       n.keys.forEach(k=>drawPumpArrow(LX+PUMP_KEYS.indexOf(k)*100,y,0.95,k,true,Math.abs(y-TY)<40)); }

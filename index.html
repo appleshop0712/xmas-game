@@ -34,6 +34,7 @@ select,input[type=number]{font-size:15px;padding:5px 8px;border-radius:8px;borde
   <div class="row" style="display:none"><label>난이도 방식</label><select id="s_levelMode"><option value="fixed">지정</option><option value="pick">선택 (랜덤 1명이 폰에서 고름)</option><option value="random">게임 중 랜덤</option></select></div>
   <div class="row"><label>난이도</label><select id="s_level"><option value="0">최하</option><option value="1">하</option><option value="2">중</option><option value="3">상</option><option value="4">최상</option></select></div>
   <div class="row"><label>퀴즈 제한 시간</label><input type="number" id="s_quizTime" min="7" max="15"> 초</div>
+  <div class="row"><label>문제 기록</label><button type="button" onclick="resetQuizMemory();this.textContent='초기화 완료 ✔'">초기화 (처음부터 다시 섞기)</button></div>
   <div class="row"><label>지점 사이 퀴즈 수</label><input type="number" id="s_quizPerBreak" min="0" max="10"> 문제</div>
   <div class="row"><label>미로 별빛 조각 목표</label><input type="number" id="s_mazeTarget" min="3" max="30"> 개</div>
   <div class="row"><label>공연 노래 속도</label><select id="s_songSpeed"><option value="auto">기본 (느린 곡만 1.3배)</option><option value="1">1배</option><option value="1.2">1.2배</option><option value="1.5">1.5배</option></select></div>
@@ -46,8 +47,8 @@ select,input[type=number]{font-size:15px;padding:5px 8px;border-radius:8px;borde
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
-<script src="js/common.js?v=53"></script>
-<script src="js/core.js?v=53"></script>
-<script src="js/games.js?v=53"></script>
+<script src="js/common.js?v=54"></script>
+<script src="js/core.js?v=54"></script>
+<script src="js/games.js?v=54"></script>
 </body>
 </html>
