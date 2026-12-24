@@ -8,7 +8,7 @@ function updateDouble(g){ doubleOn=false; }
 function drawTimer(g){ const left=Math.max(0,Math.ceil(g.dur-g.el)); panel(W/2-70,8,140,44,'rgba(0,0,0,.55)',14); txt('⏱ '+left,W/2,31,26,left<=5?'#ff6b6b':'#fff'); }
 function drawDouble(){ if(doubleOn){ const s=1+Math.sin(performance.now()/120)*0.05; ctx.save(); ctx.translate(W/2,86); ctx.scale(s,s); panel(-150,-24,300,48,'rgba(255,200,0,.9)',24); txt('⭐×2 더블 별!',0,1,28,'#7a1f1f','center',false); ctx.restore(); } }
 function spread(js,i,cx=640,gap=170){ return cx+(i-(js.length-1)/2)*gap; }
-function endGame(g,title,order,detail){ doubleOn=false; activeQuiz=null; go(RankScene,title,order,detail); }
+function endGame(g,title,order,detail,sc){ doubleOn=false; activeQuiz=null; go(RankScene,title,order,detail,sc); }
 // RankScene 다음: 마지막 지점이면 엔딩
 const _rankNext=RankScene.next; RankScene.next=function(){ if(S.mapMode==='journey'&&journey>=STOPS.length-1){ go(Ending); return; } _rankNext.call(this); };
 
@@ -42,7 +42,7 @@ const Ski={
     // 퀴즈 문
     if(!this.gate&&this.gi<this.gateTimes.length&&this.el>=this.gateTimes[this.gi]){ this.gi++; SFX.bell(); const q=nextQuiz();
       this.gate={q,obj:{y:-80}}; this.gate.quiz=makeQuiz(q,{kind:'choice',revealTime:2.8,
-        reward:(right)=>{ right.forEach(ci=>{ const p=this.ps[ci]; if(p){ p.score+=addStar(ci,3,SKI_DOORS[q.a],this.py-140,true); } }); },
+        reward:(right)=>{},
         onEnd:()=>{ this.gate=null; this.objs=this.objs.filter(o=>o.y>this.py+40); uiAll({mode:'lr',text:'◀ ▶ 로 좌우 이동!'}); }});
       return; }
     for(const o of this.objs){ o.y+=speed*dt;
@@ -58,7 +58,7 @@ const Ski={
             else { const lead=rankBy(Object.fromEntries(joined().map(c=>[c,this.ps[c]?.score||0])))[0]; const lp=this.ps[lead]; if(lp&&lp.shield<=0){ lp.stun=1; floatText('☃️ 눈뭉치!',lp.x,this.py-160,'#9fd4ff'); } floatText('🎁 눈뭉치 발사!',p.x,this.py-180,'#9fd4ff'); SFX.hit(); } }
           else { if(p.shield>0) continue; if(p.stun<=0){ p.stun=0.8; p.score+=addStar(ci,-1,p.x,this.py-140); SFX.hit(); } } } } }
     this.objs=this.objs.filter(o=>o.y<H+80&&!o.gone);
-    if(this.el>=this.dur) finishLine(this,speed,dt,this.py,()=>{ const sc=Object.fromEntries(joined().map(c=>[c,this.ps[c]?.score||0])); endGame(this,'스키',rankBy(sc),Object.fromEntries(joined().map(c=>[c,'모은 별 '+(this.ps[c]?.score||0)]))); });
+    if(this.el>=this.dur) finishLine(this,speed,dt,this.py,()=>{ const sc=Object.fromEntries(joined().map(c=>[c,this.ps[c]?.score||0])); endGame(this,'스키',rankBy(sc),Object.fromEntries(joined().map(c=>[c,'모은 별 '+(this.ps[c]?.score||0)])),sc); });
   },
   draw(){
     if(!drawBg('ski',this.bgo||0)){ const g=ctx.createLinearGradient(0,0,0,H); g.addColorStop(0,'#dbe8f7'); g.addColorStop(1,'#ffffff'); ctx.fillStyle=g; ctx.fillRect(0,0,W,H); }
@@ -107,12 +107,12 @@ const Desert={
     this.spawn-=dt; if(this.spawn<=0&&this.el<this.dur-1){ this.spawn=rand(0.32,0.55)/lv; if(Math.random()<0.6) this.objs.push({k:pick(['wolf','lion','snake']),x:rand(230,1050),y:-60,hit:{}}); else this.objs.push({k:'⭐',x:rand(230,1050),y:-60,hit:{},star:1}); if(Math.random()<0.3) this.objs.push({k:'⭐',x:rand(230,1050),y:-150,hit:{},star:1}); }
     for(const o of this.objs){ o.y+=speed*dt; for(const ci of joined()){ const p=this.ps[ci]; if(!p||o.hit[ci]) continue; if(Math.abs(o.x-p.x)<(o.star?56:42)&&Math.abs(o.y-(this.py-40))<(o.star?48:36)){ o.hit[ci]=1; if(o.star){ p.score+=addStar(ci,1,p.x,this.py-150); o.gone=1; } else if(p.stun<=0){ p.stun=0.8; p.score+=addStar(ci,-1,p.x,this.py-150); SFX.hit(); } } } }
     this.objs=this.objs.filter(o=>o.y<H+80&&!o.gone);
-    if(this.el>=this.dur) finishLine(this,speed,dt,this.py,()=>{ const sc=Object.fromEntries(joined().map(c=>[c,this.ps[c]?.score||0])); endGame(this,'사막 갈래길',rankBy(sc),Object.fromEntries(joined().map(c=>[c,'모은 별 '+(this.ps[c]?.score||0)]))); });
+    if(this.el>=this.dur) finishLine(this,speed,dt,this.py,()=>{ const sc=Object.fromEntries(joined().map(c=>[c,this.ps[c]?.score||0])); endGame(this,'사막 갈래길',rankBy(sc),Object.fromEntries(joined().map(c=>[c,'모은 별 '+(this.ps[c]?.score||0)])),sc); });
   },
   startFork(){ const src=nextQuiz(x=>!x.ox&&x.o&&x.o.length>=3); const good=src.o[src.a], bad=shuffle(src.o.filter((_,i)=>i!==src.a)).slice(0,2); const ch=shuffle([good,...bad]).map(l=>({em:'',label:l}));
     const q={q:src.q,ref:src.ref,o:ch.map(c=>c.label),a:ch.findIndex(c=>c.label===good)}; SFX.bell(); this.objs=[];
     this.fork={ch,move:0,quiz:makeQuiz(q,{kind:'choice',choices:ch,revealTime:0.1,
-      reward:(right)=>{ for(const ci of joined()){ const p=this.ps[ci]; const a=this.fork.quiz.ans[ci]; if(!p||a==null) continue; if(a===q.a) p.score+=addStar(ci,3,this.paths[a],this.py-170); else { p.chase=2.5; p.score+=addStar(ci,-1,this.paths[a],this.py-170); } } },
+      reward:(right)=>{ for(const ci of joined()){ const p=this.ps[ci]; const a=this.fork.quiz.ans[ci]; if(!p||a==null) continue; if(a!==q.a) p.chase=2.5; } },
       onEnd:()=>{ this.fork.move=0.001; }})}; },
   draw(){
     if(!drawBg('desert',this.bgo||0)){ const g=ctx.createLinearGradient(0,0,0,H); g.addColorStop(0,'#f6c27a'); g.addColorStop(1,'#e9c27e'); ctx.fillStyle=g; ctx.fillRect(0,0,W,H); }
@@ -138,7 +138,7 @@ const Desert={
 /* ---------- 3. 예루살렘 · 헤롯왕 병사 피하기 ---------- */
 const HEROD_MSG='폰을 흔들면 앞으로 가요!<br>위아래로 다니는 병사를 피해요';
 const Herod={
-  enter(){ this.el=0; this.dur=30; this.goal=1110; this.banner=null; this.ps={}; this.order=[]; this.quiz=null; const lv=LVF();
+  enter(){ this.el=0; this.dur=30; this.goal=1110; this.banner=null; this.endT=null; this.ps={}; this.order=[]; this.quiz=null; const lv=LVF();
     const js=joined(); const n=js.length; const ys=shuffle(js.map((c,k)=>n===1?520:330+k*(320/Math.max(1,n-1)))); js.forEach((ci,k)=>this.ps[ci]={x:80+rand(0,30),y:ys[k],v:0,stun:0,inv:0,star:0,frz:0,fin:false,taps:P[ci].taps,pose:'run',ph:0,st:null,sn:rand(2,4)});
     const cols=[360,560,760,960]; this.sold=cols.map((x,k)=>({x0:x,x,y:k%2?690:180,dir:k%2?-1:1,wait:0.3+k*0.4,sp:(150+k*10)*lv,zp:rand(0,6),zf:rand(2.2,3.2)}));
     this.quizAt=[5,11,17,23].map(t=>t+rand(-0.5,0.5)); this.qi=0; uiAll({mode:'shake',text:HEROD_MSG}); },
@@ -160,11 +160,12 @@ const Herod={
       p.pose=p.v>8?'run':'herod:stop';
       if(p.star<=0&&p.inv<=0) for(const s of this.sold){ if(s.wait>0&&s.y<=182) continue; if(Math.abs(p.x-s.x)<50&&Math.abs(p.y-s.y)<46){ p.x=Math.max(90,p.x-170); p.v=0; p.stun=0.9; p.inv=1.2; vib(ci,250); SFX.hit(); break; } }
       // 잠깐 나타나는 별: 거리·시간 랜덤 (먹을 수 있을 때도, 못 먹을 때도 있음)
-      if(p.st){ p.st.t-=dt; if(p.x>=p.st.x-22&&p.x<=p.st.x+30){ addStar(ci,1,p.st.x,p.y-120); p.st=null; } else if(p.st.t<=0||p.x>p.st.x+30) p.st=null; }
+      if(p.st){ p.st.t-=dt; if(p.x>=p.st.x-22&&p.x<=p.st.x+30){ p.x=Math.min(this.goal,p.x+80); p.v=Math.max(p.v,60); SFX.star(); vib(ci,60); p.st=null; } else if(p.st.t<=0||p.x>p.st.x+30) p.st=null; }
       else { p.sn-=dt; if(p.sn<=0&&p.x<this.goal-120){ p.sn=rand(3,5.5); const d=rand(65,255); /* 약 50%는 먹을 수 있음 */ p.st={x:Math.min(this.goal-40,p.x+d),t:rand(1.8,3.2),life:0}; p.st.life=p.st.t; } }
       if(p.x>=this.goal){ p.x=this.goal; p.fin=true; p.finT=0; this.order.push(ci); SFX.fanfare(); vib(ci,300); this.banner={t:2.5,s:'🎉 '+this.order.length+'등! '+CHARS[ci].name+' 성문 통과!'}; ui(ci,{mode:'wait',text:'🎉 '+this.order.length+'등으로 성문에 들어갔어요!<br>다른 사람을 기다려요'}); } }
     for(const ci of joined()){ const p=this.ps[ci]; if(p&&p.fin) p.finT+=dt; } if(this.banner) this.banner.t-=dt;
-    if(joined().every(c=>this.ps[c]?.fin)||this.el>=this.dur){ const rest=joined().filter(c=>!this.order.includes(c)).sort((a,b)=>this.ps[b].x-this.ps[a].x); endGame(this,'헤롯왕 병사 피하기',[...this.order,...rest],Object.fromEntries(joined().map(c=>[c,this.ps[c].fin?'성문 도착!':Math.round((this.ps[c].x-80)/(this.goal-80)*100)+'%']))); }
+    if(this.order.length&&this.endT==null) this.endT=1.4; if(this.endT!=null) this.endT-=dt;
+    if(joined().every(c=>this.ps[c]?.fin)||(this.endT!=null&&this.endT<=0)||this.el>=this.dur){ const sc=Object.fromEntries(joined().map(c=>[c,this.ps[c].fin?1e6-this.order.indexOf(c):Math.round(this.ps[c].x)])); const rest=joined().filter(c=>!this.order.includes(c)).sort((a,b)=>this.ps[b].x-this.ps[a].x); endGame(this,'헤롯왕 병사 피하기',[...this.order,...rest],Object.fromEntries(joined().map(c=>[c,this.ps[c].fin?'성문 도착!':'달린 거리 '+Math.round((this.ps[c].x-80)/(this.goal-80)*100)+'%'])),sc); }
   },
   startQuiz(){ const q=nextQuiz(); this.quiz=makeQuiz(q,{reward:(right)=>{ for(const ci of joined()){ const p=this.ps[ci]; if(!p||p.fin) continue; if(right.includes(ci)) p.star=4; else p.frz=2; } },
     onEnd:()=>{ this.quiz=null; uiAll({mode:'shake',text:HEROD_MSG}); }}); },
@@ -270,10 +271,11 @@ const Maze={
     const near=[[1,0],[-1,0],[0,1],[0,-1],[2,0],[0,2],[-2,0],[0,-2]].map(([dx,dy])=>[p.x+dx,p.y+dy]).filter(([x,y])=>this.g[y]&&this.g[y][x]===0&&!this.hset.has(x+','+y));
     for(let i=0;i<drop&&i<near.length;i++) this.frags.add(near[i][0]+','+near[i][1]);
     SFX.hit(); floatText('💂 잡혔다!',MOX+p.x*TS,MOY+p.y*TS-50,'#ff8a8a'); Object.assign(p,{x:p.sx,y:p.sy,px:p.sx,py:p.sy,dir:null,tx:null,want:null,inv:3,stun:0}); },
-  startQuiz(){ const q=nextQuiz(); this.quiz=makeQuiz(q,{reward:(right)=>{ right.forEach(ci=>{ const p=this.ps[ci]; if(!p) return; p.frags+=addStar(ci,2,null,null,true); p.hint=2.5; }); },
+  startQuiz(){ const q=nextQuiz(); this.quiz=makeQuiz(q,{reward:(right)=>{ right.forEach(ci=>{ const p=this.ps[ci]; if(!p) return; p.hint=2.5; }); },
     onEnd:()=>{ this.quiz=null; uiAll({mode:'dpad',text:'화살표를 누를 때마다 한 칸씩!'}); }}); },
   finish(){ const rest=joined().filter(c=>c!==this.winner).sort((a,b)=>(this.ps[b]?.frags||0)-(this.ps[a]?.frags||0)); const order=this.winner!=null?[this.winner,...rest]:rest;
-    endGame(this,'마굿간 미로',order,Object.fromEntries(joined().map(c=>[c,(c===this.winner?'⭐ 진짜 마굿간 발견! · ':'')+'조각 '+(this.ps[c]?.frags||0)+'개']))); },
+    const sc=Object.fromEntries(joined().map(c=>[c,c===this.winner?1e6:(this.ps[c]?.frags||0)]));
+    endGame(this,'마굿간 미로',order,Object.fromEntries(joined().map(c=>[c,(c===this.winner?'⭐ 진짜 마굿간 발견! · ':'')+'조각 '+(this.ps[c]?.frags||0)+'개'])),sc); },
   draw(){
     if(!drawBg('maze')){ ctx.fillStyle='#2a1f3d'; ctx.fillRect(0,0,W,H); ctx.fillStyle='#d9bd8c'; ctx.fillRect(MOX,MOY,MC*TS,MR*TS); }
     bigStar(W-120,60,14,0.6);
@@ -378,14 +380,14 @@ const Dance={   // 펌프 방식 공연 (1분 30초)
     this.curQuiz=null;
     for(const q of this.quizzes){ if(at>=q.t&&at<q.end){ this.curQuiz=q; if(!q.shown){ q.shown=true; speak(q.q.q); uiAll(ci=>({mode:'pump',quiz:{q:q.q.q,opts:q.q.o.map(l=>({label:l})),picked:null}})); } }
       if(this.curQuiz===q&&!q.fast&&joined().every(c=>q.ans[c]!=null)){ q.fast=1; q.end=Math.min(q.end,at+0.6); }
-      if(!q.done&&at>=q.end){ q.done=true; const right=joined().filter(c=>q.ans[c]===q.q.a); right.forEach(c=>{ addStar(c,3,null,null,true); }); firstBonus(q.order.filter(c=>right.includes(c))[0]); right.length?SFX.ok():SFX.bad(); padResult(joined(),right); this.reveal={t:3,right,q}; uiAll({mode:'pump'}); } }
+      if(!q.done&&at>=q.end){ q.done=true; const right=joined().filter(c=>q.ans[c]===q.q.a); for(const c of joined()) addTotal(c,right.includes(c)?QUIZ_RIGHT:QUIZ_WRONG); right.length?SFX.ok():SFX.bad(); padResult(joined(),right); this.reveal={t:3,right,q}; uiAll({mode:'pump'}); } }
     // 문제·정답 화면 동안 나올 화살표는 없앰 → 정답 화면이 사라지면 바로 다음 화살표가 올라옴 (MISS 아님, 콤보 유지)
     if(this.curQuiz||this.reveal){ const ahead=at+1.5*this.rate; for(const n of this.notes){ if(n.t>ahead) break; if(!n.skip&&joined().some(c=>!n.res[c])) n.skip=true; } }
     if(this.reveal){ this.reveal.t-=dt; if(this.reveal.t<=0) this.reveal=null; }
     for(const ci in this.fb) this.fb[ci].t-=dt;
     if(this.audio&&at>this.total-2) this.audio.volume=Math.max(0,this.audio._base*(this.total-at)/2);
-    if(this.ended||at>=this.total){ this.stop(); for(const c of joined()) addStar(c,Math.round(this.pts[c]/4),null,null,true);
-      endGame(this,'예수님 앞 공연',rankBy(this.pts),Object.fromEntries(joined().map(c=>[c,'점수 '+this.pts[c]+' · 최고 '+this.maxc[c]+' COMBO']))); }
+    if(this.ended||at>=this.total){ this.stop();
+      endGame(this,'예수님 앞 공연',rankBy(this.pts),Object.fromEntries(joined().map(c=>[c,'점수 '+this.pts[c]+' · 최고 '+this.maxc[c]+' COMBO'])),this.pts); }
   },
   draw(){
     drawStable(this.el,1); ctx.fillStyle='rgba(8,8,24,.62)'; ctx.fillRect(0,0,W,H);

@@ -11,7 +11,7 @@ const pick=a=>a[Math.floor(Math.random()*a.length)];
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 let S=Object.assign({},DEFAULT_SETTINGS,JSON.parse(localStorage.getItem('xmas_settings')||'{}'));
-if(S.qv!==31){ S.quizPerBreak=5; S.level=2; S.levelMode='fixed'; S.qv=31; }
+if(S.qv!==31&&S.qv!==55){ S.level=2; S.levelMode='fixed'; } if(S.qv!==55){ S.quizPerBreak=4; S.qv=55; }
 function saveS(){ localStorage.setItem('xmas_settings',JSON.stringify(S)); }
 
 function rr(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
@@ -249,17 +249,22 @@ function floatText(s,x,y,color='#ffe66b',size=28){ if(!/^[+-]\d+⭐$/.test(s)) r
   floats.push({s,x,y,color,size,t:1.2}); }
 function drawFloats(dt){ for(const f of floats){ f.t-=dt; f.y-=40*dt; ctx.globalAlpha=clamp(f.t,0,1); txt(f.s,f.x,f.y,f.size,f.color); } ctx.globalAlpha=1; for(let i=floats.length-1;i>=0;i--) if(floats[i].t<=0) floats.splice(i,1); }
 let doubleOn=false;
-function addStar(ci,n,x,y,noDouble){ const p=P[ci]; if(!p) return 0; if(n>0&&doubleOn&&!noDouble) n*=2; const before=p.stars; p.stars=Math.max(0,p.stars+n); const d=p.stars-before;
-  if(x!=null&&d!==0) floatText((d>0?'+':'')+d+'⭐',x,y,d>0?'#ffe66b':'#ff8a8a'); if(d>0){SFX.star();vib(ci,40);} else if(d<0){vib(ci,160);} sendStars(ci); return d; }
+function inGame(){ return typeof Ski!=='undefined'&&[Ski,Desert,Herod,Maze,Dance].includes(scene); }
+// 게임 중 별 = 그 게임 등수용(gstars). 총점(stars)은 등수 점수와 성경 문제로만 바뀜
+function addTotal(ci,n){ const p=P[ci]; if(!p) return 0; p.stars+=n; sendStars(ci); return n; }
+function addStar(ci,n,x,y,noDouble){ const p=P[ci]; if(!p) return 0; if(n>0&&doubleOn&&!noDouble) n*=2; let d;
+  if(inGame()){ const b=p.gstars||0; p.gstars=Math.max(0,b+n); d=p.gstars-b; } else { p.stars+=n; d=n; sendStars(ci); }
+  if(x!=null&&d!==0) floatText((d>0?'+':'')+d+'⭐',x,y,d>0?'#ffe66b':'#ff8a8a'); if(d>0){SFX.star();vib(ci,40);} else if(d<0){vib(ci,160);} return d; }
+function sbLabel(ci,extra){ return (extra?'':(inGame()?'🌟'+(P[ci].gstars||0)+' · ':''))+'총 '+P[ci].stars+'점'+(extra?extra(ci):''); }
 function scoreBar(extra){ // 화면 위쪽 실시간 순위 — 가운데 시간(⏱)과 오른쪽 버튼을 피해서 배치
   const list=joined().slice().sort((a,b)=>P[b].stars-P[a].stars); if(!list.length) return;
   ctx.font='bold 16px '+FONT;
-  const ws=list.map(ci=>Math.max(130,Math.max(ctx.measureText('⭐ '+P[ci].stars+(extra?extra(ci):'')).width,ctx.measureText(CHARS[ci].name).width)+66));
+  const ws=list.map(ci=>Math.max(130,Math.max(ctx.measureText(sbLabel(ci,extra)).width,ctx.measureText(CHARS[ci].name).width)+66));
   const areas=[[12,W/2-80],[W/2+80,W-232]], gap=8, avail=(areas[0][1]-areas[0][0])+(areas[1][1]-areas[1][0]);
   const layout=sc=>{ const pos=[]; let ai=0,x=areas[0][0]; for(const w0 of ws){ const w=w0*sc; if(x+w>areas[ai][1]){ if(ai===1) return null; ai=1; x=areas[1][0]; if(x+w>areas[1][1]) return null; } pos.push(x); x+=w+gap*sc; } return pos; };
   let sc=1, pos=layout(1); while(!pos&&sc>0.4){ sc-=0.05; pos=layout(sc); } if(!pos) pos=layout(sc=0.4)||ws.map((w,k)=>12+k*140);
   list.forEach((ci,k)=>{ const x=pos[k];
-    ctx.save(); ctx.translate(x,8); ctx.scale(sc,sc); panel(0,0,ws[k],44,'rgba(0,0,0,.5)',14); drawChar(ci,24,42,40,'idle',0); txt(CHARS[ci].name,50,16,15,CHARS[ci].color,'left'); txt('⭐ '+P[ci].stars+(extra?extra(ci):''),50,34,16,'#ffe66b','left'); ctx.restore();
+    ctx.save(); ctx.translate(x,8); ctx.scale(sc,sc); panel(0,0,ws[k],44,'rgba(0,0,0,.5)',14); drawChar(ci,24,42,40,'idle',0); txt(CHARS[ci].name,50,16,15,CHARS[ci].color,'left'); txt(sbLabel(ci,extra),50,34,16,'#ffe66b','left'); ctx.restore();
   });
 }
 function rankBy(scores){ // scores: ci->value (클수록 좋음) → 순위 배열
@@ -270,12 +275,12 @@ let activeQuiz=null;
 function padResult(who,right){ for(const ci of who){ const ok=right.includes(ci); send(ci,{t:'sfx',ok}); vib(ci,ok?120:300); } }
 function makeQuiz(q,opts={}){
   const kind=opts.kind||(q.ox?'ox':'choice');
-  const o={ q, kind, t:0, time:opts.time||S.quizTime, phase:'ask', ans:{}, order:[], reveal:0, onEnd:opts.onEnd, reward:opts.reward,
+  const o={ pts:{}, q, kind, t:0, time:opts.time||S.quizTime, phase:'ask', ans:{}, order:[], reveal:0, onEnd:opts.onEnd, reward:opts.reward,
     who:joined(), choices: kind==='ox'?[{label:'O',em:''},{label:'X',em:''}]:(opts.choices||q.o.map(s=>({label:s,em:''}))),
     answer(ci,i){ if(this.phase!=='ask'||!this.who.includes(ci)||this.ans[ci]===i) return; this.ans[ci]=i; this.order=this.order.filter(c=>c!==ci); this.order.push(ci); SFX.tick(); padUI(ci); if(this.who.every(c=>this.ans[c]!=null)) this.doReveal(); },
     doReveal(){ if(this.phase!=='ask') return; this.phase='reveal'; this.reveal=0; const right=this.who.filter(c=>this.ans[c]===this.q.a);
       if(right.length) SFX.ok(); else SFX.bad();
-      const firsts=this.order.filter(c=>right.includes(c)); if(this.reward) this.reward(right,firsts); if(!opts.noFirst) firstBonus(firsts[0]);
+      const firsts=this.order.filter(c=>right.includes(c)); if(this.reward) this.reward(right,firsts); for(const c of this.who) this.pts[c]=addTotal(c,right.includes(c)?QUIZ_RIGHT:QUIZ_WRONG);
       uiAll(c=>({mode:'wait',text:(this.ans[c]===this.q.a?'⭕ 정답!':'❌ 아쉬워요')+'<br><small>'+(this.q.ref||'')+'</small>'})); padResult(this.who,right); },
     update(dt){ if(this.phase==='ask'){ this.t+=dt; if(this.t>=this.time) this.doReveal(); } else { this.reveal+=dt; if(this.reveal>(opts.revealTime||5)){ if(activeQuiz===this) activeQuiz=null; this.onEnd&&this.onEnd(); } } },
   };
@@ -303,18 +308,18 @@ function drawQuiz(o,compact=false){
   });
   // 답한 사람 표시
   const by=y0+(compact?470:540)-34; let bx=W/2-joined().length*70/2;
-  for(const ci of o.who){ drawChar(ci,bx+35,by+22,46,'idle',0,false,o.ans[ci]!=null?1:0.35); if(o.ans[ci]!=null) txt('✔',bx+58,by-8,22,'#2e8b57','center',false); bx+=70; }
+  for(const ci of o.who){ drawChar(ci,bx+35,by+22,46,'idle',0,false,o.ans[ci]!=null||o.phase==='reveal'?1:0.35); if(o.phase==='reveal'){ const v=o.pts[ci]||0; txt((v>0?'+':'')+v,bx+58,by-8,22,v>0?'#2e8b57':'#c0392b','center',false); } else if(o.ans[ci]!=null) txt('✔',bx+58,by-8,22,'#2e8b57','center',false); bx+=70; }
 }
 
 /* ===================== 장면 관리 ===================== */
 let scene=null;
-function go(s,...a){ scene=s; s.btns=null; s.enter&&s.enter(...a); }
+function go(s,...a){ scene=s; s.btns=null; if(typeof Ski!=='undefined'&&[Ski,Desert,Herod,Maze,Dance].includes(s)) for(const c of joined()) P[c].gstars=0; s.enter&&s.enter(...a); }
 let journey=0;     // 지금 있는 지점 번호
 let lastGameAt=0;
 
 // ---------- 로비 ----------
 let qrImg=null;
-const VER='54';
+const VER='55';
 function padBase(){ return location.href.split('?')[0].split('#')[0].replace(/[^/]*$/,'')+'pad.html'; }
 function padURL(){ return padBase()+'?r='+room+'&v='+VER; }
 function makeQR(){ try{ const q=qrcode(0,'M'); q.addData(padURL()); q.make(); const im=new Image(); im.src=q.createDataURL(8,2); qrImg=im; }catch(e){} }
@@ -415,9 +420,9 @@ function drawMapBg(t){
 
 // ---------- 게임 소개 (난이도 정하기) ----------
 const GAME_INFO={
-  ski:   {title:'설원 산맥 · 스키', how:['📱 ◀ ▶ 버튼으로 좌우 이동','⭐ 별 줍기 · 🎁 선물상자 · 🕯️ 무적','중간에 O문 X문 퀴즈!'], pad:'lr'},
-  desert:{title:'실크로드 사막 · 그림 갈래길', how:['📱 ◀ ▶ 로 짐승 피하기','갈래길이 나오면 폰에서 그림 고르기','예수님 탄생과 관련된 길로!'], pad:'lr'},
-  herod: {title:'예루살렘 · 헤롯왕 병사 피하기', how:['📱 폰을 흔들면 앞으로 달려요 (세게 = 빨리)','💂 병사를 피해요 · ⭐ 잠깐 나타나는 별을 먹으면 +1','퀴즈를 맞히면 슈퍼모드 4초 (병사 통과!)'], pad:'shake'},
+  ski:   {title:'설원 산맥 · 스키', how:['📱 ◀ ▶ 버튼으로 좌우 이동','⭐ 별을 많이 모을수록 높은 등수','중간에 문 4개 퀴즈 (정답 +3점 · 오답 -2점)'], pad:'lr'},
+  desert:{title:'실크로드 사막 · 그림 갈래길', how:['📱 ◀ ▶ 로 짐승 피하고 ⭐ 모으기','갈래길이 나오면 폰에서 정답 고르기','틀린 길로 가면 짐승이 쫓아와요'], pad:'lr'},
+  herod: {title:'예루살렘 · 헤롯왕 병사 피하기', how:['📱 폰을 흔들면 앞으로 달려요 (세게 = 빨리)','💂 병사를 피해요 · ⭐ 잠깐 나타나는 별을 먹으면 앞으로 쭉!','한 명이 성문에 들어가면 끝! 나머지는 달린 거리로 등수'], pad:'shake'},
   maze:  {title:'베들레헴 · 마굿간 미로', how:['📱 화살표를 누를 때마다 한 칸씩 움직여요','별빛 조각을 모으면 마굿간 문을 열 수 있어요','⭐ 큰 별이나 📖 성경책을 먹으면 병사가 도망가요'], pad:'dpad'},
   dance: {title:'마굿간 앞 · 예수님 앞 공연', how:['🎵 아래에서 올라오는 화살표가 위 선에 닿을 때','📱 폰에서 같은 화살표 버튼을 눌러요 (두 개는 동시에!)','PERFECT · GOOD · COMBO로 점수를 모아요'], pad:'pump'},
 };
@@ -455,31 +460,32 @@ function resetQuizMemory(){ qMem=[]; recentCh.length=0; try{ localStorage.remove
 // 가장 먼저 맞힌 사람 알림
 let fastMsg=null;
 function drawFastMsg(dt){ if(!fastMsg) return; fastMsg.t-=dt; if(fastMsg.t<=0){ fastMsg=null; return; } ctx.globalAlpha=clamp(fastMsg.t,0,1); panel(W/2-270,58,540,46,'rgba(122,31,31,.92)',16); txt(fastMsg.s,W/2,81,24,'#ffe66b'); ctx.globalAlpha=1; }
-function firstBonus(ci){ if(ci==null) return; addStar(ci,1,null,null,true); fastMsg={t:3.5,s:'⚡ '+CHARS[ci].name+' 가장 빨리 맞힘 +1⭐'}; }
+function firstBonus(ci){ /* 가장 먼저 맞힌 사람 +1 → 없앰 */ }
 function nextQuizOld(filter){ if(!quizBag.length) quizBag=shuffle(QUIZZES.map((q,i)=>i)); let idx=quizBag.findIndex(i=>!filter||filter(QUIZZES[i])); if(idx<0){ quizBag=shuffle(QUIZZES.map((q,i)=>i)); idx=quizBag.findIndex(i=>!filter||filter(QUIZZES[i])); } const qi=quizBag.splice(idx,1)[0]; return QUIZZES[qi]; }
 const QuizBreak={
   enter(after){ this.after=after; this.n=0; this.total=S.quizPerBreak; this.t=0; if(this.total<=0){ after(); return; } this.ask(); },
-  ask(){ this.n++; const q=nextQuiz(); this.quiz=makeQuiz(q,{noFirst:true,reward:(right,order)=>{ right.forEach(ci=>addStar(ci,2,null,null,true)); if(order[0]!=null) addStar(order[0],1,null,null,true); this.fast=order[0]; },
+  ask(){ this.n++; const q=nextQuiz(); this.quiz=makeQuiz(q,{noFirst:true,reward:(right,order)=>{ this.fast=null; },
     onEnd:()=>{ if(this.n<this.total) this.ask(); else this.after(); }}); this.fast=null; },
   update(dt){ this.t+=dt; if(this.quiz&&activeQuiz===this.quiz) this.quiz.update(dt); },
-  draw(){ drawBg('intro'); drawSnow(0.5); txt('📖 성경 퀴즈 '+this.n+'/'+this.total+'  ·  정답 +2⭐, 가장 빨리 맞힌 사람 +1⭐',W/2,40,24,'#ffe66b'); if(this.quiz) drawQuiz(this.quiz);
+  draw(){ drawBg('intro'); drawSnow(0.5); txt('📖 성경 퀴즈 '+this.n+'/'+this.total+'  ·  정답 +3점, 틀리거나 안 고르면 -2점',W/2,40,24,'#ffe66b'); if(this.quiz) drawQuiz(this.quiz);
     if(this.quiz&&this.quiz.phase==='reveal'&&this.fast!=null) txt('⚡ 가장 빨리 맞힌 사람: '+CHARS[this.fast].name,W/2,H-24,22,'#7cff9b'); }
 };
 
 // ---------- 순위 (게임 끝) ----------
 const RankScene={
-  enter(title,order,detail){ this.t=0; this.title=title; this.order=order; this.detail=detail||{}; this.bonus={};
-    order.forEach((ci,k)=>{ const b=RANK_BONUS[k]||0; this.bonus[ci]=b; addStar(ci,b,null,null,true); }); SFX.fanfare();
-    uiAll(ci=>({mode:'wait',text:(order.indexOf(ci)+1)+'등! 순위 보너스 +'+(this.bonus[ci]||0)+'⭐'})); },
+  enter(title,order,detail,sc){ this.t=0; this.title=title; this.order=order; this.detail=detail||{}; this.bonus={}; this.place={};
+    // 같은 기록이면 같은 등수
+    order.forEach((ci,k)=>{ let pl=k; if(sc&&k>0&&sc[ci]===sc[order[k-1]]) pl=this.place[order[k-1]]; this.place[ci]=pl; const b=RANK_BONUS[pl]||0; this.bonus[ci]=b; addTotal(ci,b); }); SFX.fanfare();
+    uiAll(ci=>({mode:'wait',text:(this.place[ci]+1)+'등! 등수 점수 +'+(this.bonus[ci]||0)+'점'})); },
   update(dt){ this.t+=dt; if(this.t>7) this.next(); },
   next(){ if(S.mapMode==='journey'&&journey<STOPS.length-1) go(QuizBreak,()=>go(MapScene)); else go(MapScene); },
   key(k){ if(k==='Enter'&&this.t>1.5) this.next(); },
   draw(){ drawBg('intro'); drawSnow();
     txt('🏁 '+this.title+' 결과',W/2,80,46,'#ffe66b');
     this.order.forEach((ci,k)=>{ const y=160+k*95; panel(W/2-420,y,840,82,k===0?'rgba(255,230,107,.3)':'rgba(255,255,255,.1)',20);
-      txt((k+1)+'등',W/2-370,y+41,36,k===0?'#ffe66b':'#fff'); drawChar(ci,W/2-280,y+80,76,k===0?'common:win':'idle',this.t);
+      const pl=this.place[ci]??k; txt((pl+1)+'등',W/2-370,y+41,36,pl===0?'#ffe66b':'#fff'); drawChar(ci,W/2-280,y+80,76,pl===0?'common:win':'idle',this.t);
       txt(CHARS[ci].name,W/2-220,y+30,30,CHARS[ci].color,'left'); txt(this.detail[ci]||'',W/2-220,y+60,20,'#dde','left');
-      txt('+'+(this.bonus[ci]||0)+'⭐',W/2+250,y+41,32,'#7cff9b','right'); txt('합계 ⭐ '+P[ci].stars,W/2+400,y+41,26,'#ffe66b','right'); });
+      txt('+'+(this.bonus[ci]||0)+'점',W/2+250,y+41,32,'#7cff9b','right'); txt('총점 '+P[ci].stars,W/2+400,y+41,26,'#ffe66b','right'); });
     txt('Enter ▶',W-120,H-30,20,'#ccd'); }
 };
 
@@ -516,7 +522,7 @@ const Awards={
     txt('🏆 시상식',W/2,50,50,'#ffe66b');
     const podium=[[W/2,340,0],[W/2-300,390,1],[W/2+300,430,2]];
     podium.forEach(([x,y,k])=>{ const ci=this.order[k]; if(ci==null) return; ctx.fillStyle=['#f1c40f','#bdc3c7','#cd7f32'][k]; ctx.fillRect(x-110,y+10,220,600-y); txt((k+1)+'등',x,y+50,40,'#fff');
-      drawChar(ci,x,y+10,k===0?200:160,'common:win',this.t+k); if(k===0) emoji('👑',x,y-200,60); nameTag(ci,x,y+95,24); txt('⭐ '+P[ci].stars,x,y+140,30,'#fff'); });
+      drawChar(ci,x,y+10,k===0?200:160,'common:win',this.t+k); if(k===0) emoji('👑',x,y-200,60); nameTag(ci,x,y+95,24); txt(P[ci].stars+'점',x,y+140,30,'#fff'); });
     const rest=this.order.slice(3).map((ci,k)=>(k+4)+'등 '+CHARS[ci].name+' ⭐ '+P[ci].stars).join('    '); if(rest) txt(rest,W/2,615,22,'#fff'); }
 };
 function drawBtns(){ if(scene.btns) for(const b of scene.btns){ const on=inBox(mouse,b); rr(b.x,b.y,b.w,b.h,16); ctx.fillStyle=on?'#ffe66b':'#fff'; ctx.fill(); ctx.lineWidth=4; ctx.strokeStyle='#7a1f1f'; ctx.stroke(); txt(b.label,b.x+b.w/2,b.y+b.h/2+2,b.size||26,'#7a1f1f','center',false); } }
