@@ -229,7 +229,7 @@ const Maze={
     const pw=[]; let pc=this.open.filter(([x,y])=>dists.every(d=>d[y][x]>=5)); while(pw.length<4&&pc.length){ let best=null,bd=-1; for(const c of pc){ const md=pw.length?Math.min(...pw.map(h=>Math.abs(h[0]-c[0])+Math.abs(h[1]-c[1]))):Math.random()*99; if(md>bd){bd=md;best=c;} } pw.push(best); pc.splice(pc.indexOf(best),1); }
     this.powers=pw.map(([x,y],i)=>({x,y,em:i%2?'📖':'🌟',t:0}));
     this.sold=[[15,7,'chase'],[8,7,'patrol'],[22,7,'patrol']].map(([x,y,m])=>{ while(g[y][x]!==0){ x++; } return {x,y,px:x,py:y,dir:null,m,speed:5*sf}; });
-    this.quizAt=[7,15,23,31,39,47]; this.qi=0; setupDouble(this); uiAll({mode:'dpad',text:'화살표를 누를 때마다 한 칸씩!'}); },
+    this.quizAt=[7,15,23,31,39,47]; this.qi=0; setupDouble(this); uiAll({mode:'dpad',text:'화살표로 한 칸씩 · 문제를 맞히면 🔑 열쇠!'}); },
   onBtn(ci,b){ const p=this.ps[ci]; if(p&&DIRS[b]){ if(p.want!==b) p.steps=0; p.want=b; p.steps=Math.min((p.steps||0)+1,2); p.ht=0; } },
   canGo(x,y,d){ const [dx,dy]=DIRS[d]; const nx=(x+dx+MC)%MC; return this.g[y+dy]&&this.g[y+dy][nx]===0; },
   stepActor(a,speed,dt,choose){
@@ -262,7 +262,8 @@ const Maze={
     if(this.frags.has(k)){ this.frags.delete(k); const d=addStar(ci,1,MOX+p.x*TS+TS/2,MOY+p.y*TS-20); p.frags+=d; if(p.frags>=this.target&&p.frags-d<this.target){ floatText('🏮 문을 열 수 있어요!',MOX+p.x*TS,MOY+p.y*TS-50,'#7cff9b'); vib(ci,300); } }
     const pw=this.powers.find(q=>q.x===p.x&&q.y===p.y&&q.t<=0); if(pw){ pw.t=15; this.fright=6; SFX.fanfare(); floatText(pw.em+' 병사들이 도망가요!',MOX+p.x*TS,MOY+p.y*TS-50,'#7cff9b'); }
     const hi=this.houses.findIndex(h=>h.x===p.x&&h.y===p.y);
-    if(hi>=0&&!this.winner&&p.frags>=this.target&&!this.houses[hi].x2&&p.lastHouse!==hi){ p.lastHouse=hi;
+    if(hi>=0&&!this.winner&&p.frags>=this.target&&!this.houses[hi].x2&&!p.key&&p.lastHouse!==hi){ p.lastHouse=hi; p.needKey=1.8; vib(ci,120); }
+    if(hi>=0&&!this.winner&&p.frags>=this.target&&p.key&&!this.houses[hi].x2&&p.lastHouse!==hi){ p.lastHouse=hi;
       if(hi===this.real){ this.winner=ci; this.endT=0; SFX.fanfare(); vib(ci,400); uiAll({mode:'wait',text:'⭕ '+nim(CHARS[ci].name)+'이 진짜 마굿간을 찾았어요!'}); }
       else { this.houses[hi].x2=true; p.stun=3; SFX.bad(); vib(ci,300); floatText('❌ 빈 마굿간!',MOX+p.x*TS,MOY+p.y*TS-40,'#ff8a8a'); } }
     if(hi<0) p.lastHouse=null;
@@ -271,8 +272,8 @@ const Maze={
     const near=[[1,0],[-1,0],[0,1],[0,-1],[2,0],[0,2],[-2,0],[0,-2]].map(([dx,dy])=>[p.x+dx,p.y+dy]).filter(([x,y])=>this.g[y]&&this.g[y][x]===0&&!this.hset.has(x+','+y));
     for(let i=0;i<drop&&i<near.length;i++) this.frags.add(near[i][0]+','+near[i][1]);
     SFX.hit(); floatText('💂 잡혔다!',MOX+p.x*TS,MOY+p.y*TS-50,'#ff8a8a'); Object.assign(p,{x:p.sx,y:p.sy,px:p.sx,py:p.sy,dir:null,tx:null,want:null,inv:3,stun:0}); },
-  startQuiz(){ const q=nextQuiz(); this.quiz=makeQuiz(q,{reward:(right)=>{ right.forEach(ci=>{ const p=this.ps[ci]; if(!p) return; p.hint=2.5; }); },
-    onEnd:()=>{ this.quiz=null; uiAll({mode:'dpad',text:'화살표를 누를 때마다 한 칸씩!'}); }}); },
+  startQuiz(){ const q=nextQuiz(); this.quiz=makeQuiz(q,{reward:(right)=>{ right.forEach(ci=>{ const p=this.ps[ci]; if(!p) return; p.hint=2.5; if(!p.key){ p.key=true; } p.lastHouse=-1; }); },
+    onEnd:()=>{ this.quiz=null; uiAll(ci=>({mode:'dpad',text:this.ps[ci]?.key?'🔑 열쇠가 있어요! 조각을 모아 마굿간 문을 열어요':'문제를 맞혀야 🔑 열쇠를 받아요 · 화살표로 한 칸씩'})); }}); },
   finish(){ const rest=joined().filter(c=>c!==this.winner).sort((a,b)=>(this.ps[b]?.frags||0)-(this.ps[a]?.frags||0)); const order=this.winner!=null?[this.winner,...rest]:rest;
     const sc=Object.fromEntries(joined().map(c=>[c,c===this.winner?1e6:(this.ps[c]?.frags||0)]));
     endGame(this,'마굿간 미로',order,Object.fromEntries(joined().map(c=>[c,(c===this.winner?'⭐ 진짜 마굿간 발견! · ':'')+'조각 '+(this.ps[c]?.frags||0)+'개'])),sc); },
@@ -289,11 +290,12 @@ const Maze={
     for(const ci of joined()){ const p=this.ps[ci]; if(!p) continue; const cx=MOX+p.px*TS+TS/2, cy=MOY+p.py*TS+TS;
       ctx.beginPath(); ctx.arc(cx,cy-TS/2,TS*0.62,0,7); ctx.fillStyle=CHARS[ci].color+'88'; ctx.fill();
       drawChar(ci,cx,cy+6,62,p.stun>0?'common:lose':'idle',this.el,false,p.inv>0&&Math.floor(p.inv*10)%2?0.5:1);
-      if(p.frags>=this.target) emoji('🏮',cx+18,cy-56,22);
+      if(p.frags>=this.target) emoji('🏮',cx+18,cy-56,22); if(p.key) emoji('🔑',cx-18,cy-56,22);
+      if(p.needKey>0){ p.needKey-=1/60; panel(cx-80,cy-104,160,30,'rgba(0,0,0,.7)',10); txt('🔑 열쇠가 필요해요',cx,cy-89,16,'#ffe66b'); }
       if(p.hint>0){ const h=this.houses[this.real]; const a=Math.atan2(h.y-p.y,h.x-p.x); ctx.save(); ctx.translate(cx,cy-70); ctx.rotate(a); ctx.fillStyle='#7cff9b'; ctx.beginPath(); ctx.moveTo(26,0); ctx.lineTo(-10,-14); ctx.lineTo(-10,14); ctx.fill(); ctx.restore(); } }
-    scoreBar(ci=>' · 조각 '+(this.ps[ci]?.frags||0)+'/'+this.target); drawTimer(this); drawDouble();
-    txt('조각 '+this.target+'개 모으면 🏮 → 🛖 마굿간 문 열기 · 🌟📖 먹으면 병사가 도망!',W/2,H-28,20,'#fff');
-    if(this.quiz){ drawQuiz(this.quiz,true); txt('📖 퀴즈! 맞히면 조각 +2, 마굿간 방향 힌트',W/2,60,26,'#ffe66b'); }
+    scoreBar(ci=>' · 조각 '+(this.ps[ci]?.frags||0)+'/'+this.target+(this.ps[ci]?.key?' 🔑':'')); drawTimer(this); drawDouble();
+    txt('조각 '+this.target+'개 🏮 + 문제 맞혀서 받은 🔑 열쇠 → 🛖 마굿간 문 열기 · 🌟📖 먹으면 병사가 도망!',W/2,H-28,20,'#fff');
+    if(this.quiz){ drawQuiz(this.quiz,true); txt('📖 퀴즈! 맞히면 🔑 열쇠 + 마굿간 방향 힌트',W/2,60,26,'#ffe66b'); }
     if(this.endT>=0) { panel(W/2-360,H/2-50,720,100,'rgba(0,0,0,.75)',24); txt('⭕ '+nim(CHARS[this.winner].name)+'이 진짜 마굿간을 찾았어요!',W/2,H/2,36,'#ffe66b'); }
   }
 };
@@ -368,8 +370,8 @@ const Dance={   // 펌프 방식 공연 (1분 30초)
     let best=null,bd=1e9; for(const n of this.notes){ if(n.skip||n.res[ci]||!n.keys.includes(b)||(n.hit[ci]&&n.hit[ci][b]!=null)) continue; const d=Math.abs(n.t-st); if(d<bd&&d<=W2){ bd=d; best=n; } if(n.t>st+W2) break; }
     if(!best) return; (best.hit[ci]=best.hit[ci]||{})[b]=bd;
     if(best.keys.every(k=>best.hit[ci][k]!=null)){ const worst=Math.max(...best.keys.map(k=>best.hit[ci][k])); best.res[ci]=worst<=PUMP_PERFECT*this.rate?'PERFECT':'GOOD'; this.judge(ci,best.res[ci]); } },
-  onAns(ci,i){ if(this.curQuiz) this.answerDQ(ci,i); },
-  answerDQ(ci,i){ const dq=this.curQuiz; if(!dq||dq.done||dq.fast) return; if(dq.ans[ci]===i) return; dq.ans[ci]=i; dq.order=dq.order.filter(c=>c!==ci); dq.order.push(ci); SFX.tick(); ui(ci,{mode:'pump',quiz:{q:dq.q.q,opts:dq.q.o.map(l=>({label:l})),picked:i}}); },
+  onAns(ci,i){ if(this.curQuiz) this.answerDQ(ci,padIdx(this.curQuiz.perm,ci,i)); },
+  answerDQ(ci,i){ const dq=this.curQuiz; if(!dq||dq.done||dq.fast) return; if(dq.ans[ci]===i) return; dq.ans[ci]=i; dq.order=dq.order.filter(c=>c!==ci); dq.order.push(ci); SFX.tick(); const pm=dq.perm[ci]||[0,1,2,3]; ui(ci,{mode:'pump',quiz:{q:dq.q.q,opts:pm.map(j=>({label:dq.q.o[j]})),picked:pm.indexOf(i)}}); },
   update(dt){
     if(!this.audio) return;
     const at=this.audio.currentTime; this.el=at; updateDouble(this);
@@ -378,7 +380,7 @@ const Dance={   // 펌프 방식 공연 (1분 30초)
     for(const n of this.notes){ if(n.t>at) break; if(!n.fl&&!n.skip){ n.fl=1; n.keys.forEach(k=>this.flash[k]=0.3); } }
     for(const n of this.notes){ if(n.t+(PUMP_GOOD+0.6)*this.rate>at) break; if(n.skip) continue; for(const ci of joined()) if(!n.res[ci]){ n.res[ci]='MISS'; this.judge(ci,'MISS'); } }   // 늦게 도착하는 신호를 0.6초 더 기다린 뒤 MISS
     this.curQuiz=null;
-    for(const q of this.quizzes){ if(at>=q.t&&at<q.end){ this.curQuiz=q; if(!q.shown){ q.shown=true; speak(q.q.q); uiAll(ci=>({mode:'pump',quiz:{q:q.q.q,opts:q.q.o.map(l=>({label:l})),picked:null}})); } }
+    for(const q of this.quizzes){ if(at>=q.t&&at<q.end){ this.curQuiz=q; if(!q.shown){ q.shown=true; speak(q.q.q); q.perm={}; uiAll(ci=>{ const pm=q.perm[ci]=shufIdx(q.q.o.length); return {mode:'pump',quiz:{q:q.q.q,opts:pm.map(j=>({label:q.q.o[j]})),picked:null}}; }); } }
       if(this.curQuiz===q&&!q.fast&&joined().every(c=>q.ans[c]!=null)){ q.fast=1; q.end=Math.min(q.end,at+0.6); }
       if(!q.done&&at>=q.end){ q.done=true; const right=joined().filter(c=>q.ans[c]===q.q.a); for(const c of joined()) addTotal(c,right.includes(c)?QUIZ_RIGHT:QUIZ_WRONG); right.length?SFX.ok():SFX.bad(); padResult(joined(),right); this.reveal={t:3,right,q}; uiAll({mode:'pump'}); } }
     // 문제·정답 화면 동안 나올 화살표는 없앰 → 정답 화면이 사라지면 바로 다음 화살표가 올라옴 (MISS 아님, 콤보 유지)
@@ -410,7 +412,7 @@ const Dance={   // 펌프 방식 공연 (1분 30초)
     // 퀴즈
     const q=this.curQuiz;
     if(q){ ctx.fillStyle='rgba(8,8,24,.88)'; ctx.fillRect(0,0,W,H); panel(140,90,W-280,140,'rgba(255,250,235,.97)',22); wrap(q.q.q,W-340,30).slice(0,2).forEach((l,i)=>txt(l,W/2,130+i*36,30,'#3a1010','center',false)); 
-      q.q.o.forEach((o,i)=>{ const x=W/2+(i%2?20:-560), y=260+Math.floor(i/2)*100; panel(x,y,540,84,'rgba(255,255,255,.93)',18); const fs=o.length>22?22:28; wrap(o,500,fs).slice(0,2).forEach((l,k,A)=>txt(l,x+270,y+42+(k-(A.length-1)/2)*(fs+4),fs,'#1d1d3a','center',false)); });
+      txt('📱 보기는 각자 폰에서 — 폰마다 순서가 달라요!',W/2,330,34,'#ffe66b');
       txt('📱 폰에서 답을 골라요 ('+Object.keys(q.ans).length+'/'+joined().length+')',W/2,500,32,'#fff');
       const r=clamp(1-(at-q.t)/(q.end-q.t),0,1); rr(W/2-260,540,520,12,6); ctx.fillStyle='#555'; ctx.fill(); rr(W/2-260,540,520*r,12,6); ctx.fillStyle='#2ecc71'; ctx.fill(); }
     if(this.reveal){ ctx.fillStyle='rgba(10,10,30,.92)'; ctx.fillRect(0,0,W,H); { const ans=this.reveal.q.q.o[this.reveal.q.q.a]; txt('정답: '+ans,W/2,200,ans.length>20?36:50,'#ffe66b'); if(this.reveal.q.q.ref) txt('📖 '+this.reveal.q.q.ref,W/2,255,24,'#dde'); }
