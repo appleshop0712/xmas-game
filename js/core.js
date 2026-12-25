@@ -295,7 +295,7 @@ function drawQuiz(o,compact=false){
   const y0=compact?90:110;
   panel(60,y0,W-120,compact?470:540,'rgba(255,250,235,.97)',24);
   ctx.save(); const L=wrap(o.q.q,W-220,compact?34:40); L.forEach((l,i)=>txt(l,W/2,y0+50+i*48,compact?34:40,'#3a1010','center',false)); ctx.restore();
-  let ty=y0+50+L.length*48; if(o.q.ref){ txt('📖 '+o.q.ref,W/2,ty-6,22,'#8a5a2a','center',false); ty+=30; }
+  let ty=y0+50+L.length*48; if(o.q.ref){ if(o.phase==='reveal') txt('📖 '+o.q.ref,W/2,ty-6,22,'#8a5a2a','center',false); ty+=30; }   // 구절은 정답 공개 때만
   if(o.phase==='ask'){ const r=clamp(1-o.t/o.time,0,1); rr(W/2-300,ty-10,600,12,6); ctx.fillStyle='#ddd'; ctx.fill(); rr(W/2-300,ty-10,600*r,12,6); ctx.fillStyle=r<0.3?'#e74c3c':'#2ecc71'; ctx.fill(); }
   const n=o.choices.length, cols=o.kind==='ox'?2:(n===3?3:2), bw=o.kind==='ox'?360:(cols===3?340:500), bh=o.kind==='ox'?170:(compact?92:100);
   const gx=(W-cols*bw-(cols-1)*24)/2;
@@ -319,7 +319,7 @@ let lastGameAt=0;
 
 // ---------- 로비 ----------
 let qrImg=null;
-const VER='55';
+const VER='57';
 function padBase(){ return location.href.split('?')[0].split('#')[0].replace(/[^/]*$/,'')+'pad.html'; }
 function padURL(){ return padBase()+'?r='+room+'&v='+VER; }
 function makeQR(){ try{ const q=qrcode(0,'M'); q.addData(padURL()); q.make(); const im=new Image(); im.src=q.createDataURL(8,2); qrImg=im; }catch(e){} }

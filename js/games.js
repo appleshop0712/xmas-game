@@ -79,7 +79,7 @@ const Ski={
       SKI_DOORS.forEach((cx,i)=>{ ctx.fillStyle=rev&&i===G.q.a?'rgba(46,204,113,.55)':DC[i]; ctx.fillRect(cx-122,y-100,244,110);
         const L=wrap(G.q.o[i],220,20).slice(0,3); L.forEach((l,k)=>txt(l,cx,y-48+(k-(L.length-1)/2)*24,20,'#1d1d3a','center',false)); if(rev&&i===G.q.a) txt('⭕',cx,y-118,34,'#2e8b57'); });
       ctx.fillStyle='#7a4a1f'; [150,395,640,885,1130].forEach(x=>ctx.fillRect(x-6,y-104,12,114)); ctx.fillRect(150,y-108,980,12);
-      panel(200,120,880,110,'rgba(255,250,235,.95)',20); wrap(G.q.q,840,28).slice(0,2).forEach((l,i,a)=>txt(l,W/2,160+(i-(a.length-1)/2)*34,28,'#3a1010','center',false)); txt('📖 '+(G.q.ref||''),W/2,210,19,'#8a5a2a','center',false);
+      panel(200,120,880,110,'rgba(255,250,235,.95)',20); wrap(G.q.q,840,28).slice(0,2).forEach((l,i,a)=>txt(l,W/2,160+(i-(a.length-1)/2)*34,28,'#3a1010','center',false)); txt(rev?'📖 '+(G.q.ref||''):'',W/2,210,19,'#8a5a2a','center',false);
       if(rev) txt('정답: '+G.q.o[G.q.a],W/2,255,30,'#2e8b57');
       else { const r=clamp(1-G.quiz.t/G.quiz.time,0,1); rr(W/2-260,240,520,10,5); ctx.fillStyle='#ddd'; ctx.fill(); rr(W/2-260,240,520*r,10,5); ctx.fillStyle='#2ecc71'; ctx.fill();
         txt('📱 폰에서 답을 골라요 · 모두 고르면 공개 ('+Object.keys(G.quiz.ans).length+'/'+G.quiz.who.length+')',W/2,280,24,'#3a1010'); } }
@@ -120,7 +120,7 @@ const Desert={
     for(const d of (this.deco||[])) prop(d.k,d.x,d.y,120,d.x>W/2);
     const F=this.fork;
     if(F){ ctx.fillStyle='rgba(0,0,0,.25)'; ctx.fillRect(0,0,W,H);
-      panel(80,60,W-160,90,'rgba(255,250,235,.95)',20); { const L=wrap(F.quiz.q.q,W-220,26).slice(0,2); L.forEach((l,i)=>txt(l,W/2,92+(i-(L.length-1)/2)*30+(F.quiz.q.ref?-6:0),26,'#7a1f1f','center',false)); if(F.quiz.q.ref) txt('📖 '+F.quiz.q.ref,W/2,136,18,'#8a5a2a','center',false); }
+      panel(80,60,W-160,90,'rgba(255,250,235,.95)',20); { const L=wrap(F.quiz.q.q,W-220,26).slice(0,2); L.forEach((l,i)=>txt(l,W/2,92+(i-(L.length-1)/2)*30+(F.quiz.q.ref?-6:0),26,'#7a1f1f','center',false)); if(F.quiz.q.ref&&F.quiz.phase==='reveal') txt('📖 '+F.quiz.q.ref,W/2,136,18,'#8a5a2a','center',false); }
       F.ch.forEach((c,i)=>{ const x=this.paths[i]; const rev=F.quiz.phase==='reveal'||F.move; const ok=i===F.quiz.q.a;
         ctx.fillStyle='#6d4c2f'; ctx.fillRect(x-6,330,12,120);
         rr(x-140,160,280,190,22); ctx.fillStyle=rev?(ok?'#c8ffd2':'#f3d6d6'):'#fff3d6'; ctx.fill(); ctx.lineWidth=rev&&ok?8:4; ctx.strokeStyle=rev&&ok?'#2e8b57':'#6d4c2f'; ctx.stroke();
@@ -409,11 +409,11 @@ const Dance={   // 펌프 방식 공연 (1분 30초)
       const f=this.fb[ci]; if(f&&f.t>0){ ctx.globalAlpha=clamp(f.t*1.6,0,1); const sc=1+Math.max(0,f.t-0.7)*1.5; ctx.save(); ctx.translate(x+215,y+156); ctx.scale(sc,sc); txt(f.j,0,0,30,{PERFECT:'#7ff3ff',GOOD:'#ffe66b',MISS:'#ff8a8a'}[f.j]); ctx.restore(); ctx.globalAlpha=1; } });
     // 퀴즈
     const q=this.curQuiz;
-    if(q){ ctx.fillStyle='rgba(8,8,24,.88)'; ctx.fillRect(0,0,W,H); panel(140,90,W-280,140,'rgba(255,250,235,.97)',22); wrap(q.q.q,W-340,30).slice(0,2).forEach((l,i)=>txt(l,W/2,130+i*36,30,'#3a1010','center',false)); txt('📖 '+(q.q.ref||''),W/2,202,20,'#8a5a2a','center',false);
+    if(q){ ctx.fillStyle='rgba(8,8,24,.88)'; ctx.fillRect(0,0,W,H); panel(140,90,W-280,140,'rgba(255,250,235,.97)',22); wrap(q.q.q,W-340,30).slice(0,2).forEach((l,i)=>txt(l,W/2,130+i*36,30,'#3a1010','center',false)); 
       q.q.o.forEach((o,i)=>{ const x=W/2+(i%2?20:-560), y=260+Math.floor(i/2)*100; panel(x,y,540,84,'rgba(255,255,255,.93)',18); const fs=o.length>22?22:28; wrap(o,500,fs).slice(0,2).forEach((l,k,A)=>txt(l,x+270,y+42+(k-(A.length-1)/2)*(fs+4),fs,'#1d1d3a','center',false)); });
       txt('📱 폰에서 답을 골라요 ('+Object.keys(q.ans).length+'/'+joined().length+')',W/2,500,32,'#fff');
       const r=clamp(1-(at-q.t)/(q.end-q.t),0,1); rr(W/2-260,540,520,12,6); ctx.fillStyle='#555'; ctx.fill(); rr(W/2-260,540,520*r,12,6); ctx.fillStyle='#2ecc71'; ctx.fill(); }
-    if(this.reveal){ ctx.fillStyle='rgba(10,10,30,.92)'; ctx.fillRect(0,0,W,H); { const ans=this.reveal.q.q.o[this.reveal.q.q.a]; txt('정답: '+ans,W/2,200,ans.length>20?36:50,'#ffe66b'); }
+    if(this.reveal){ ctx.fillStyle='rgba(10,10,30,.92)'; ctx.fillRect(0,0,W,H); { const ans=this.reveal.q.q.o[this.reveal.q.q.a]; txt('정답: '+ans,W/2,200,ans.length>20?36:50,'#ffe66b'); if(this.reveal.q.q.ref) txt('📖 '+this.reveal.q.q.ref,W/2,255,24,'#dde'); }
       js.forEach((ci,k)=>{ const x=W/2+(k-(js.length-1)/2)*220; const ok=this.reveal.right.includes(ci); drawChar(ci,x,640,170,ok?'perform:ok':'perform:bad',at); nameTag(ci,x,656,18); txt(ok?'⭕':'❌',x,360,120,ok?'#2a6ad8':'#d8322a'); }); }
     const pr=clamp(at/this.total,0,1); rr(W/2-200,52,400,8,4); ctx.fillStyle='rgba(255,255,255,.25)'; ctx.fill(); rr(W/2-200,52,400*pr,8,4); ctx.fillStyle='#ffe66b'; ctx.fill();
     txt('🎵 '+this.song.title+(this.rate!==1?' ×'+this.rate:''),W/2,32,22,'#fff'); drawDouble();
